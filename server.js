@@ -10,7 +10,7 @@ const PORT = process.env.PORT || 8080;
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json());
-app.use(express.static(path.resolve('public')));
+app.use(express.static(path.resolve('public'), { maxAge: '1h', etag: true }));
 
 // Auth, Super Admin, Owner Dashboard, and /c/:slug chat API
 app.use(appRoutes);
@@ -24,7 +24,7 @@ app.get('/c/:slug', (_req, res) => res.sendFile(path.resolve('public/chat.html')
 // Health check for Render
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
-// Legacy/demo Taglish AI endpoint (kept working with gemini-3.5-flash-lite)
+// Legacy/demo Taglish AI endpoint (gemini-3.5-flash-lite)
 app.post('/api/ai/reply', async (req, res) => {
   const { message = '', shop_name = 'AutoBook QC' } = req.body || {};
   const apiKey = process.env.GEMINI_API_KEY;

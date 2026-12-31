@@ -1,312 +1,124 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoBook QC — Detailing OS</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AutoBook QC — AI Receptionist for Car Care Shops</title>
   <style>
-    body { background: #090d16; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-    .card { background: #0f172a; border: 1px solid #1e293b; }
-    .subtle { color: #94a3b8; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    :root{--bg:#0b1120;--panel:#111827;--border:#1f2937;--text:#f9fafb;--muted:#9ca3af;--accent:#3b82f6;--accent2:#10b981}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+    .wrap{max-width:1080px;margin:0 auto;padding:24px}
+    nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:28px;border-bottom:1px solid var(--border)}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:14px}
+    .nav-actions{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;border:1px solid transparent;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-ghost{background:transparent;color:var(--text);border-color:var(--border)}
+    .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;padding:44px 0;align-items:start}
+    @media (max-width:860px){.hero{grid-template-columns:1fr}}
+    h1{font-size:clamp(30px,4.5vw,48px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em}
+    .lead{color:var(--muted);font-size:17px;margin:0 0 22px}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:22px}
+    .chat-log{height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding-right:4px}
+    .msg{padding:10px 13px;border-radius:12px;font-size:14px;max-width:86%}
+    .msg.ai{background:#1e293b;align-self:flex-start}
+    .msg.me{background:var(--accent);color:#fff;align-self:flex-end}
+    .chat-form{display:flex;gap:8px}
+    .chat-form input{flex:1;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+    .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px}
+    @media (max-width:860px){.plans{grid-template-columns:1fr}}
+    .price{font-size:30px;font-weight:800;margin:8px 0}
+    .price span{font-size:13px;color:var(--muted);font-weight:500}
+    ul{padding-left:18px;margin:12px 0 18px;color:var(--muted);font-size:14px}
+    .pill{display:inline-block;font-size:12px;font-weight:700;color:var(--accent2);background:rgba(16,185,129,.12);padding:4px 10px;border-radius:999px;margin-bottom:12px}
   </style>
 </head>
-<body class="min-h-screen antialiased">
-  <!-- Top Bar -->
-  <header class="sticky top-0 z-20 border-b border-slate-800/80 bg-[#090d16]/90 backdrop-blur">
-    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-      <div class="flex items-center gap-3">
-        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 font-bold text-sm">
-          AB
-        </div>
-        <div>
-          <div class="text-sm font-semibold tracking-tight text-white">AutoBook QC</div>
-          <div id="tenantName" class="text-xs subtle">Loading shop...</div>
-        </div>
+<body>
+  <div class="wrap">
+    <nav>
+      <div class="brand"><div class="logo">AB</div><span>AutoBook QC</span></div>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="#pricing">Subscriptions</a>
+        <a class="btn btn-ghost" href="/login">Sign In</a>
+        <a class="btn btn-primary" href="/login">Create Shop</a>
       </div>
-      <div class="flex items-center gap-3 text-xs">
-        <span class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-400 ring-1 ring-emerald-500/20">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Founding QC · ₱1,299/mo
-        </span>
-        <span id="aiQuotaBadge" class="rounded-full bg-slate-800 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700">
-          AI: — / —
-        </span>
-      </div>
-    </div>
-  </header>
+    </nav>
 
-  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
-    <!-- KPI Row -->
-    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div class="card rounded-xl p-4">
-        <div class="text-xs subtle">Active Pipeline</div>
-        <div id="kpiCount" class="mt-1 text-2xl font-semibold text-white">0</div>
+    <section class="hero">
+      <div>
+        <div class="pill">Gemini 3.5 Flash-Lite • Taglish Receptionist</div>
+        <h1>Turn car-care DMs into booked bay slots automatically.</h1>
+        <p class="lead">Give every detailing shop in Quezon City its own custom PHP price table, shareable <code>/c/shop</code> chat link, and embeddable website widget.</p>
+        <div class="nav-actions">
+          <a class="btn btn-primary" href="/login">Start Free Trial</a>
+          <a class="btn btn-ghost" href="/dashboard">Owner Dashboard</a>
+        </div>
       </div>
-      <div class="card rounded-xl p-4">
-        <div class="text-xs subtle">Pipeline Value</div>
-        <div id="kpiValue" class="mt-1 text-2xl font-semibold text-sky-400">₱0</div>
-      </div>
-      <div class="card rounded-xl p-4">
-        <div class="text-xs subtle">Reserved Slots</div>
-        <div id="kpiReserved" class="mt-1 text-2xl font-semibold text-amber-400">0</div>
-      </div>
-      <div class="card rounded-xl p-4">
-        <div class="text-xs subtle">Booster Due (≥28d)</div>
-        <div id="kpiBoosters" class="mt-1 text-2xl font-semibold text-emerald-400">0</div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:10px">Try Live Receptionist</div>
+        <div class="chat-log" id="log">
+          <div class="msg ai">Hi boss! Magkano ceramic coating, wash &amp; wax, o interior clean sa unit niyo?</div>
+        </div>
+        <form class="chat-form" id="demoForm">
+          <input id="demoInput" placeholder="Magkano ceramic coating sa Fortuner?" required />
+          <button class="btn btn-primary" type="submit">Send</button>
+        </form>
       </div>
     </section>
 
-    <!-- Main Workspace Grid -->
-    <div class="grid gap-6 lg:grid-cols-3">
-      <!-- Left 2 Cols: Bay Pipeline -->
-      <section class="lg:col-span-2 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Bay Pipeline</h2>
-          <button onclick="openNewLeadModal()" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition">
-            + New Booking
-          </button>
+    <section id="pricing" style="padding:20px 0 48px">
+      <h2 style="margin:0 0 6px">Subscriptions</h2>
+      <p style="color:var(--muted);margin:0">Super Admin can adjust plan prices and AI quotas anytime in <code>/admin</code>.</p>
+      <div class="plans">
+        <div class="card">
+          <strong>Free Trial</strong>
+          <div class="price">₱0 <span>/ mo</span></div>
+          <ul><li>100 AI replies / month</li><li>Shareable /c/shop link</li><li>Basic PHP pricing</li></ul>
+          <a class="btn btn-ghost" href="/login">Start Trial</a>
         </div>
-        <div id="leadsList" class="space-y-3"></div>
-      </section>
-
-      <!-- Right Col: Taglish AI Receptionist + Calculator -->
-      <aside class="space-y-6">
-        <!-- AI Receptionist -->
-        <div class="card rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-white">Taglish AI Receptionist</h2>
-            <span id="aiMode" class="text-[11px] rounded bg-slate-800 px-1.5 py-0.5 subtle">ready</span>
-          </div>
-          <div id="chatBox" class="h-48 overflow-y-auto rounded-lg bg-[#090d16] p-3 text-xs space-y-2 border border-slate-800">
-            <div class="text-slate-400">Try: <span class="text-slate-200">"Boss, magkano ceramic coating sa Toyota Fortuner?"</span></div>
-          </div>
-          <form onsubmit="sendAI(event)" class="flex gap-2">
-            <input id="aiInput" type="text" placeholder="Ask about packages or slots..." class="flex-1 rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700 focus:border-sky-500 focus:outline-none" required />
-            <button type="submit" class="rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400">Send</button>
-          </form>
+        <div class="card" style="border-color:var(--accent)">
+          <strong>Founding QC</strong>
+          <div class="price">₱1,499 <span>/ mo</span></div>
+          <ul><li>1,500 AI replies / month</li><li>Custom Sedan/SUV/Van rates</li><li>Website chat widget</li></ul>
+          <a class="btn btn-primary" href="/login">Get Founding QC</a>
         </div>
-
-        <!-- Quick Quote Calculator -->
-        <div class="card rounded-xl p-4 space-y-3">
-          <h2 class="text-sm font-semibold text-white">Quick Quote Calculator</h2>
-          <div class="space-y-2 text-xs">
-            <label class="block subtle">Vehicle Size</label>
-            <select id="calcSize" onchange="updateQuote()" class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-white border border-slate-700">
-              <option>Sedan</option>
-              <option>SUV/Pickup</option>
-              <option>Van</option>
-            </select>
-            <label class="block subtle pt-1">Service Package</label>
-            <select id="calcService" onchange="updateQuote()" class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-white border border-slate-700"></select>
-          </div>
-          <div class="flex items-center justify-between rounded-lg bg-[#090d16] p-3 border border-slate-800">
-            <span class="text-xs subtle">Estimated Quote</span>
-            <span id="calcResult" class="text-lg font-bold text-sky-400">₱0</span>
-          </div>
+        <div class="card">
+          <strong>Pro</strong>
+          <div class="price">₱2,999 <span>/ mo</span></div>
+          <ul><li>5,000 AI replies / month</li><li>Multi-bay tracking</li><li>Priority support</li></ul>
+          <a class="btn btn-ghost" href="/login">Upgrade to Pro</a>
         </div>
-
-        <!-- +30-Day Boosters -->
-        <div class="card rounded-xl p-4 space-y-2">
-          <h2 class="text-sm font-semibold text-white">+30-Day Booster Wash Due</h2>
-          <div id="boostersList" class="text-xs space-y-2 subtle">No completed jobs yet.</div>
-        </div>
-      </aside>
-    </div>
-
-    <!-- Audit Log -->
-    <section class="card rounded-xl p-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Immutable Audit Stream</h2>
-        <button onclick="loadAudit()" class="text-[11px] text-sky-400 hover:underline">Refresh</button>
       </div>
-      <div id="auditList" class="max-h-36 overflow-y-auto text-[11px] font-mono space-y-1 text-slate-400"></div>
     </section>
-  </main>
-
-  <!-- New Booking Modal -->
-  <div id="modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/70 p-4">
-    <form onsubmit="createLead(event)" class="card w-full max-w-md rounded-xl p-5 space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-semibold text-white">New Detailing Booking</h3>
-        <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-white">✕</button>
-      </div>
-      <input id="fName" placeholder="Customer name" required class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700" />
-      <input id="fPhone" placeholder="Mobile (e.g. 0917-xxx-xxxx)" class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700" />
-      <input id="fModel" placeholder="Car model (e.g. Honda Civic RS)" required class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700" />
-      <div class="grid grid-cols-2 gap-2">
-        <select id="fSize" class="rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700">
-          <option>Sedan</option>
-          <option>SUV/Pickup</option>
-          <option>Van</option>
-        </select>
-        <select id="fService" class="rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700"></select>
-      </div>
-      <input id="fSlot" placeholder="Preferred slot (e.g. Sat 10:00 AM)" required class="w-full rounded-lg bg-[#090d16] px-3 py-2 text-xs text-white border border-slate-700" />
-      <button type="submit" class="w-full rounded-lg bg-sky-500 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400">Create Booking</button>
-    </form>
   </div>
 
   <script>
-    const TENANT = 'qc-shine';
-    const STAGES = ['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed'];
-    let pricing = {};
-
-    const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH');
-
-    async function loadAll() {
-      const [tRes, pRes, lRes, bRes] = await Promise.all([
-        fetch(`/api/tenants/${TENANT}`),
-        fetch('/api/pricing'),
-        fetch(`/api/tenants/${TENANT}/leads`),
-        fetch(`/api/tenants/${TENANT}/boosters`),
-      ]);
-      const tenant = await tRes.json();
-      const priceData = await pRes.json();
-      const { leads } = await lRes.json();
-      const { boosters } = await bRes.json();
-
-      pricing = priceData.packages || {};
-      document.getElementById('tenantName').textContent = tenant.name;
-      document.getElementById('aiQuotaBadge').textContent = `AI: ${tenant.ai_used_month} / ${tenant.monthly_ai_quota}`;
-
-      populateServices();
-      renderLeads(leads);
-      renderBoosters(boosters);
-      loadAudit();
-    }
-
-    function populateServices() {
-      const opts = Object.keys(pricing).map((k) => `<option>${k}</option>`).join('');
-      const calcSel = document.getElementById('calcService');
-      const modalSel = document.getElementById('fService');
-      if (!calcSel.innerHTML) calcSel.innerHTML = opts;
-      if (!modalSel.innerHTML) modalSel.innerHTML = opts;
-      updateQuote();
-    }
-
-    function updateQuote() {
-      const size = document.getElementById('calcSize').value;
-      const service = document.getElementById('calcService').value;
-      document.getElementById('calcResult').textContent = peso(pricing[service]?.[size] || 0);
-    }
-
-    function renderLeads(leads) {
-      document.getElementById('kpiCount').textContent = leads.length;
-      document.getElementById('kpiValue').textContent = peso(leads.reduce((s, l) => s + l.quoted_price_php, 0));
-      document.getElementById('kpiReserved').textContent = leads.filter((l) => l.stage === 'Slot Reserved').length;
-
-      const el = document.getElementById('leadsList');
-      if (!leads.length) {
-        el.innerHTML = '<div class="card rounded-xl p-6 text-center text-xs subtle">No bookings yet.</div>';
-        return;
-      }
-      el.innerHTML = leads.map((l) => `
-        <div class="card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-semibold text-sm text-white">${l.customer_name}</span>
-              <span class="text-[11px] rounded bg-slate-800 px-2 py-0.5 text-slate-300">${l.car_size}</span>
-            </div>
-            <div class="text-xs subtle mt-0.5">${l.car_model} · ${l.service_type} · ${l.preferred_slot}</div>
-            <div class="text-xs text-slate-400 mt-0.5">${l.phone}</div>
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="text-sm font-semibold text-sky-400">${peso(l.quoted_price_php)}</div>
-            <select onchange="updateStage('${l.id}', this.value)" class="rounded-lg bg-[#090d16] px-2.5 py-1.5 text-xs text-white border border-slate-700">
-              ${STAGES.map((s) => `<option ${s === l.stage ? 'selected' : ''}>${s}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function renderBoosters(boosters) {
-      const due = boosters.filter((b) => b.booster_due);
-      document.getElementById('kpiBoosters').textContent = due.length;
-      const el = document.getElementById('boostersList');
-      if (!boosters.length) return;
-      el.innerHTML = boosters.map((b) => `
-        <div class="flex items-center justify-between rounded-lg bg-[#090d16] p-2.5 border border-slate-800">
-          <div>
-            <div class="text-slate-200 font-medium">${b.customer_name}</div>
-            <div class="subtle">${b.car_model} · ${b.days_since_completed}d ago</div>
-          </div>
-          <span class="rounded px-2 py-0.5 text-[10px] font-semibold ${b.booster_due ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-800 text-slate-400'}">
-            ${b.booster_due ? 'DUE' : 'OK'}
-          </span>
-        </div>
-      `).join('');
-    }
-
-    async function updateStage(leadId, stage) {
-      await fetch(`/api/tenants/${TENANT}/leads/${leadId}/stage`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage }),
-      });
-      loadAll();
-    }
-
-    async function sendAI(e) {
+    const log = document.getElementById('log');
+    const addMsg = (t, cls) => {
+      const d = document.createElement('div');
+      d.className = 'msg ' + cls;
+      d.textContent = t;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    };
+    document.getElementById('demoForm').onsubmit = async (e) => {
       e.preventDefault();
-      const input = document.getElementById('aiInput');
-      const msg = input.value.trim();
-      if (!msg) return;
-      const box = document.getElementById('chatBox');
-      box.innerHTML += `<div class="text-right"><span class="inline-block rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-sky-200">${msg}</span></div>`;
-      input.value = '';
-
-      const res = await fetch(`/api/tenants/${TENANT}/ai/receptionist`, {
+      const inp = document.getElementById('demoInput');
+      const message = inp.value.trim();
+      if (!message) return;
+      addMsg(message, 'me');
+      inp.value = '';
+      const r = await fetch('/api/ai/reply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg }),
+        body: JSON.stringify({ message, shop_name: 'AutoBook QC' })
       });
-      const data = await res.json();
-      document.getElementById('aiMode').textContent = data.mode || 'error';
-      box.innerHTML += `<div><span class="inline-block rounded-lg bg-slate-800 px-2.5 py-1.5 text-slate-200">${data.reply || data.error}</span></div>`;
-      box.scrollTop = box.scrollHeight;
-      loadAll();
-    }
-
-    async function loadAudit() {
-      const res = await fetch('/api/admin/audit');
-      const { logs } = await res.json();
-      document.getElementById('auditList').innerHTML = logs.length
-        ? logs.map((l) => `<div><span class="text-slate-500">${l.created_at.slice(11,19)}</span> <span class="text-sky-400">${l.action}</span> ${JSON.stringify(l.metadata)}</div>`).join('')
-        : '<div>No events yet. Interact with the app to record audit logs.</div>';
-    }
-
-    function openNewLeadModal() {
-      const m = document.getElementById('modal');
-      m.classList.remove('hidden'); m.classList.add('flex');
-    }
-    function closeModal() {
-      const m = document.getElementById('modal');
-      m.classList.add('hidden'); m.classList.remove('flex');
-    }
-
-    async function createLead(e) {
-      e.preventDefault();
-      await fetch(`/api/tenants/${TENANT}/leads`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customer_name: document.getElementById('fName').value,
-          phone: document.getElementById('fPhone').value,
-          car_model: document.getElementById('fModel').value,
-          car_size: document.getElementById('fSize').value,
-          service_type: document.getElementById('fService').value,
-          preferred_slot: document.getElementById('fSlot').value,
-        }),
-      });
-      closeModal();
-      e.target.reset();
-      loadAll();
-    }
-
-    loadAll();
+      const d = await r.json();
+      addMsg(d.reply || d.error || 'No response', 'ai');
+    };
   </script>
 </body>
 </html>
