@@ -3,69 +3,144 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
   <title>AutoBook QC — Owner Dashboard</title>
   <style>
-    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:24px}
-    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-    .card{background:#1e293b;padding:20px;border-radius:12px;margin-bottom:20px;overflow-x:auto}
-    button{padding:9px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer}
-    button.sec{background:#334155}
-    table{width:100%;border-collapse:collapse;font-size:14px}
-    th,td{text-align:left;padding:10px;border-bottom:1px solid #334155}
-    input{padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;width:100px}
-    pre{background:#0f172a;padding:12px;border-radius:8px;overflow-x:auto;font-size:13px;color:#38bdf8}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:16px}
+    .wrap{max-width:1080px;margin:0 auto}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+    h1{margin:0;font-size:22px} h2{margin:0 0 12px;font-size:17px}
+    .meta{color:#94a3b8;font-size:13px;margin-top:4px}
+    .card{background:#111827;border:1px solid #1f2937;padding:18px;border-radius:14px;margin-bottom:18px;overflow-x:auto}
+    button,.btn{min-height:42px;padding:9px 14px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+    button.sec{background:#1f2937;border:1px solid #374151}
+    button.sm{min-height:36px;padding:6px 12px;font-size:13px}
+    .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    pre{background:#0b1120;border:1px solid #1f2937;padding:12px;border-radius:10px;overflow-x:auto;font-size:13px;color:#38bdf8;margin:8px 0 0}
+    table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #1f2937}
+    input,select{padding:9px 10px;border-radius:8px;border:1px solid #374151;background:#0b1120;color:#fff;font-size:14px}
+    input.price{width:105px}
+    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;background:#1e3a8a;color:#bfdbfe}
+    .call{color:#34d399;text-decoration:none;font-weight:700}
+    .msg{color:#4ade80;font-size:13px;margin-left:10px}
+    @media (max-width:640px){body{padding:12px}.card{padding:14px}}
   </style>
 </head>
 <body>
-  <div class="top">
-    <div>
-      <h1 id="shopName" style="margin:0">Loading...</h1>
-      <small id="meta" style="color:#94a3b8"></small>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 id="shopName">Loading...</h1>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <a class="btn sec" id="openChatBtn" href="#" target="_blank">Open Chat</a>
+        <button class="sec" onclick="logout()">Sign Out</button>
+      </div>
     </div>
-    <button class="sec" onclick="logout()">Sign Out</button>
-  </div>
 
-  <div class="card">
-    <h2>Your Client AI Receptionist Link & Website Widget</h2>
-    <p style="font-size:14px;color:#cbd5e1">Share this link on Facebook, Instagram, or Messenger so clients can talk to your Taglish AI Receptionist directly:</p>
-    <pre id="shareLink"></pre>
-    <p style="font-size:14px;color:#cbd5e1">Or paste this snippet before <code>&lt;/body&gt;</code> on your website to add a floating chat bubble:</p>
-    <pre id="embedCode"></pre>
-  </div>
+    <div class="card">
+      <h2>Customer Bookings &amp; Leads</h2>
+      <div id="leadsWrap">Loading bookings...</div>
+    </div>
 
-  <div class="card">
-    <h2>Custom PHP Pricing Table</h2>
-    <table>
-      <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th></tr></thead>
-      <tbody id="priceBody"></tbody>
-    </table>
-    <br />
-    <button onclick="savePricing()">Save Prices</button>
-    <span id="savedMsg" style="margin-left:10px;color:#4ade80;font-size:14px"></span>
+    <div class="card">
+      <h2>Shareable Client Link &amp; Website Widget</h2>
+      <div style="font-size:13px;color:#94a3b8">Post this link on Facebook, Instagram, or Messenger so clients can chat and book a slot:</div>
+      <pre id="shareLink"></pre>
+      <div class="row-actions"><button class="sm" onclick="copyText('shareLink', this)">Copy Link</button></div>
+
+      <div style="font-size:13px;color:#94a3b8;margin-top:16px">Or paste this snippet before <code>&lt;/body&gt;</code> on your website:</div>
+      <pre id="embedCode"></pre>
+      <div class="row-actions"><button class="sm" onclick="copyText('embedCode', this)">Copy Embed Code</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Custom PHP Pricing Table</h2>
+      <table>
+        <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th></tr></thead>
+        <tbody id="priceBody"></tbody>
+      </table>
+      <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap">
+        <button onclick="savePricing()">Save Prices</button>
+        <span id="savedMsg" class="msg"></span>
+      </div>
+    </div>
   </div>
 
   <script>
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const STAGES = ['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed'];
     let currentPricing = {};
+
+    async function copyText(id, btn) {
+      const txt = document.getElementById(id).textContent;
+      await navigator.clipboard.writeText(txt);
+      const old = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = old, 1500);
+    }
+
     async function load() {
       const r = await fetch('/api/owner/overview');
       if (r.status === 401) { location.href = '/login'; return; }
       const d = await r.json();
       if (!d.tenant) return;
 
-      shopName.textContent = d.tenant.name;
-      meta.textContent = `Plan: ${d.tenant.plan_code} • Status: ${d.tenant.status} • AI Replies: ${d.tenant.ai_used_month}/${d.tenant.monthly_ai_quota}`;
-      const url = `${location.origin}/c/${d.tenant.slug}`;
-      shareLink.textContent = url;
-      embedCode.textContent = `<script src="${location.origin}/widget.js" data-shop="${d.tenant.slug}" defer></` + `script>`;
+      document.getElementById('shopName').textContent = d.tenant.name;
+      document.getElementById('meta').textContent =
+        `Plan: ${d.tenant.plan_code} • Status: ${d.tenant.status} • AI Replies: ${d.tenant.ai_used_month}/${d.tenant.monthly_ai_quota}`;
 
-      currentPricing = d.pricing;
-      priceBody.innerHTML = Object.entries(d.pricing).map(([svc, sizes]) => `
+      const url = `${location.origin}/c/${d.tenant.slug}`;
+      document.getElementById('shareLink').textContent = url;
+      document.getElementById('openChatBtn').href = url;
+      document.getElementById('embedCode').textContent =
+        `<script src="${location.origin}/widget.js" data-shop="${d.tenant.slug}" defer></` + `script>`;
+
+      const leads = d.leads || [];
+      const leadsWrap = document.getElementById('leadsWrap');
+      if (!leads.length) {
+        leadsWrap.innerHTML = '<div style="color:#94a3b8;font-size:14px">No bookings yet. Share your link above to start capturing leads!</div>';
+      } else {
+        leadsWrap.innerHTML = `<table>
+          <thead><tr><th>Customer</th><th>Vehicle / Service</th><th>Quote</th><th>Slot</th><th>Stage</th></tr></thead>
+          <tbody>
+            ${leads.map(l => `
+              <tr>
+                <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
+                <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:#94a3b8">${esc(l.service_type)}</small></td>
+                <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
+                <td>${esc(l.preferred_slot)}</td>
+                <td>
+                  <select onchange="updateStage('${esc(l.id)}', this.value)">
+                    ${STAGES.map(s => `<option value="${esc(s)}" ${s===l.stage?'selected':''}>${esc(s)}</option>`).join('')}
+                  </select>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+      }
+
+      currentPricing = d.pricing || {};
+      const priceBody = document.getElementById('priceBody');
+      priceBody.innerHTML = Object.entries(currentPricing).map(([svc, sizes]) => `
         <tr>
-          <td><b>${svc}</b></td>
-          <td><input type="number" data-svc="${svc}" data-size="Sedan" value="${sizes.Sedan ?? 0}" /></td>
-          <td><input type="number" data-svc="${svc}" data-size="SUV/Pickup" value="${sizes['SUV/Pickup'] ?? 0}" /></td>
-          <td><input type="number" data-svc="${svc}" data-size="Van" value="${sizes.Van ?? 0}" /></td>
+          <td><b>${esc(svc)}</b></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Sedan" value="${Number(sizes.Sedan ?? 0)}" /></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="SUV/Pickup" value="${Number(sizes['SUV/Pickup'] ?? 0)}" /></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Van" value="${Number(sizes.Van ?? 0)}" /></td>
         </tr>`).join('');
+    }
+
+    async function updateStage(id, stage) {
+      await fetch(`/api/owner/leads/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage })
+      });
     }
 
     async function savePricing() {
@@ -74,9 +149,17 @@
         pricing[inp.dataset.svc][inp.dataset.size] = Number(inp.value);
       });
       const r = await fetch('/api/owner/pricing', {
-        method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ pricing })
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pricing })
       });
-      if (r.ok) { savedMsg.textContent = 'Prices saved!'; setTimeout(() => savedMsg.textContent='', 2500); }
+      const savedMsg = document.getElementById('savedMsg');
+      if (r.ok) {
+        savedMsg.textContent = 'Prices saved!';
+        setTimeout(() => savedMsg.textContent = '', 2500);
+      } else {
+        savedMsg.textContent = 'Failed to save.';
+      }
     }
 
     async function logout() {

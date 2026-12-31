@@ -3,93 +3,101 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
   <title>AutoBook QC — Super Admin</title>
   <style>
-    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:24px}
-    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
-    button{padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer}
-    button.danger{background:#ef4444} button.sec{background:#334155}
-    .card{background:#1e293b;padding:20px;border-radius:12px;margin-bottom:20px;overflow-x:auto}
-    h2{margin:0 0 14px;font-size:18px}
-    table{width:100%;border-collapse:collapse;font-size:14px}
-    th,td{text-align:left;padding:10px;border-bottom:1px solid #334155}
-    input,select{padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff}
-    .badge{padding:3px 8px;border-radius:99px;font-size:12px;background:#0ea5e9;color:#fff}
-    .badge.suspended{background:#ef4444}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:16px}
+    .wrap{max-width:1120px;margin:0 auto}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+    h1{margin:0;font-size:22px} h2{margin:0 0 12px;font-size:17px}
+    button{min-height:38px;padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
+    button.sec{background:#1f2937;border:1px solid #374151}
+    .card{background:#111827;border:1px solid #1f2937;padding:18px;border-radius:14px;margin-bottom:18px;overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #1f2937}
+    input,select{padding:7px 8px;border-radius:7px;border:1px solid #374151;background:#0b1120;color:#fff;font-size:14px}
+    code{font-size:12px;color:#94a3b8}
+    @media (max-width:640px){body{padding:12px}.card{padding:14px}}
   </style>
 </head>
 <body>
-  <div class="top">
-    <h1>Super Admin Control Panel</h1>
-    <button class="sec" onclick="logout()">Sign Out</button>
-  </div>
+  <div class="wrap">
+    <div class="top">
+      <h1>Super Admin Control Panel</h1>
+      <button class="sec" onclick="logout()">Sign Out</button>
+    </div>
 
-  <div class="card">
-    <h2>Subscription Plans & Quotas</h2>
-    <table>
-      <thead><tr><th>Code</th><th>Name</th><th>Price (PHP)</th><th>Monthly AI Quota</th><th>Action</th></tr></thead>
-      <tbody id="plansBody"></tbody>
-    </table>
-  </div>
+    <div class="card">
+      <h2>Subscription Plans &amp; Quotas</h2>
+      <table>
+        <thead><tr><th>Code</th><th>Name</th><th>Price (PHP)</th><th>Monthly AI Quota</th><th>Action</th></tr></thead>
+        <tbody id="plansBody"></tbody>
+      </table>
+    </div>
 
-  <div class="card">
-    <h2>Shops / Tenants</h2>
-    <table>
-      <thead><tr><th>Shop</th><th>Slug</th><th>Plan</th><th>Status</th><th>AI Used / Quota</th><th>Action</th></tr></thead>
-      <tbody id="tenantsBody"></tbody>
-    </table>
-  </div>
+    <div class="card">
+      <h2>Shops / Tenants</h2>
+      <table>
+        <thead><tr><th>Shop</th><th>Public Link</th><th>Plan</th><th>Status</th><th>AI Used / Quota</th><th>Action</th></tr></thead>
+        <tbody id="tenantsBody"></tbody>
+      </table>
+    </div>
 
-  <div class="card">
-    <h2>Recent Audit Logs</h2>
-    <table>
-      <thead><tr><th>Time</th><th>Action</th><th>Details</th></tr></thead>
-      <tbody id="auditsBody"></tbody>
-    </table>
+    <div class="card">
+      <h2>Recent Audit Logs</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody id="auditsBody"></tbody>
+      </table>
+    </div>
   </div>
 
   <script>
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
     async function load() {
       const r = await fetch('/api/admin/overview');
       if (r.status === 401 || r.status === 403) { location.href = '/login'; return; }
       const d = await r.json();
 
-      plansBody.innerHTML = d.plans.map(p => `
+      document.getElementById('plansBody').innerHTML = (d.plans || []).map(p => `
         <tr>
-          <td><b>${p.code}</b></td>
-          <td><input id="pn-${p.code}" value="${p.name}" /></td>
-          <td><input id="pp-${p.code}" type="number" value="${p.price_php}" style="width:90px" /></td>
-          <td><input id="pq-${p.code}" type="number" value="${p.monthly_ai_quota}" style="width:90px" /></td>
-          <td><button onclick="savePlan('${p.code}')">Save</button></td>
+          <td><b>${esc(p.code)}</b></td>
+          <td><input id="pn-${esc(p.code)}" value="${esc(p.name)}" /></td>
+          <td><input id="pp-${esc(p.code)}" inputmode="numeric" type="number" value="${Number(p.price_php || 0)}" style="width:95px" /></td>
+          <td><input id="pq-${esc(p.code)}" inputmode="numeric" type="number" value="${Number(p.monthly_ai_quota || 0)}" style="width:95px" /></td>
+          <td><button onclick="savePlan('${esc(p.code)}')">Save</button></td>
         </tr>`).join('');
 
-      tenantsBody.innerHTML = d.tenants.map(t => `
+      document.getElementById('tenantsBody').innerHTML = (d.tenants || []).map(t => `
         <tr>
-          <td><b>${t.name}</b><br><small>${t.billing_email || ''}</small></td>
-          <td><a href="/c/${t.slug}" target="_blank" style="color:#38bdf8">/c/${t.slug}</a></td>
+          <td><b>${esc(t.name)}</b><br><small style="color:#94a3b8">${esc(t.billing_email || '')}</small></td>
+          <td><a href="/c/${esc(t.slug)}" target="_blank" style="color:#38bdf8">/c/${esc(t.slug)}</a></td>
           <td>
-            <select id="tp-${t.id}">
-              ${d.plans.map(p => `<option value="${p.code}" ${p.code===t.plan_code?'selected':''}>${p.name}</option>`).join('')}
+            <select id="tp-${esc(t.id)}">
+              ${(d.plans || []).map(p => `<option value="${esc(p.code)}" ${p.code===t.plan_code?'selected':''}>${esc(p.name)}</option>`).join('')}
             </select>
           </td>
           <td>
-            <select id="ts-${t.id}">
+            <select id="ts-${esc(t.id)}">
               <option value="active" ${t.status==='active'?'selected':''}>active</option>
               <option value="grace" ${t.status==='grace'?'selected':''}>grace</option>
               <option value="suspended" ${t.status==='suspended'?'selected':''}>suspended</option>
             </select>
           </td>
-          <td>${t.ai_used_month} / <input id="tq-${t.id}" type="number" value="${t.monthly_ai_quota}" style="width:75px" /></td>
-          <td><button onclick="saveTenant('${t.id}')">Update</button></td>
+          <td>${Number(t.ai_used_month || 0)} / <input id="tq-${esc(t.id)}" inputmode="numeric" type="number" value="${Number(t.monthly_ai_quota || 0)}" style="width:80px" /></td>
+          <td><button onclick="saveTenant('${esc(t.id)}')">Update</button></td>
         </tr>`).join('');
 
-      auditsBody.innerHTML = d.audits.map(a => `
-        <tr><td>${new Date(a.created_at).toLocaleString()}</td><td><b>${a.action}</b></td><td><code>${JSON.stringify(a.metadata)}</code></td></tr>
-      `).join('') || '<tr><td colspan="3">No audit events yet.</td></tr>';
+      document.getElementById('auditsBody').innerHTML = (d.audits || []).map(a => `
+        <tr><td>${esc(new Date(a.created_at).toLocaleString())}</td><td><b>${esc(a.action)}</b></td><td><code>${esc(JSON.stringify(a.metadata))}</code></td></tr>
+      `).join('') || '<tr><td colspan="3" style="color:#94a3b8">No audit events yet.</td></tr>';
     }
 
     async function savePlan(code) {
-      await fetch(`/api/admin/plans/${code}`, {
+      await fetch(`/api/admin/plans/${encodeURIComponent(code)}`, {
         method: 'PUT', headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
           name: document.getElementById('pn-'+code).value,
@@ -101,7 +109,7 @@
     }
 
     async function saveTenant(id) {
-      await fetch(`/api/admin/tenants/${id}`, {
+      await fetch(`/api/admin/tenants/${encodeURIComponent(id)}`, {
         method: 'PUT', headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
           plan_code: document.getElementById('tp-'+id).value,
