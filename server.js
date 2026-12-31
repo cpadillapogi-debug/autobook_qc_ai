@@ -186,7 +186,7 @@ app.post('/api/tenants/:tenantId/ai/receptionist', async (req, res) => {
     try {
       const prompt = `You are a friendly Taglish AI receptionist for ${tenant.name} in Quezon City. Use this exact PHP price table: ${JSON.stringify(PRICING)}. Reply briefly in natural Taglish, quote the right price, and ask for preferred slot.\nCustomer: ${message}`;
       const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
