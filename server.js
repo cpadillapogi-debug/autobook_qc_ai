@@ -225,6 +225,6 @@ app.get('/api/admin/audit', (_, res) => {
   res.json({ logs: auditLogs.slice(0, 50) });
 });
 
-app.listen(PORT, '127.0.0.1', () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`LIVE: http://127.0.0.1:${PORT}`);
 });
