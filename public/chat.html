@@ -5,40 +5,121 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>AI Receptionist</title>
   <style>
+    *{box-sizing:border-box}
     body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;display:flex;flex-direction:column;height:100vh}
-    header{background:#1e293b;padding:16px 20px;font-weight:700;font-size:17px;border-bottom:1px solid #334155}
-    #msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-    .b{max-width:80%;padding:10px 14px;border-radius:14px;line-height:1.45;font-size:14px}
+    header{background:#1e293b;padding:14px 18px;font-weight:700;font-size:16px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center}
+    header button{padding:7px 12px;font-size:12px;background:#10b981;border:none;border-radius:8px;color:#fff;font-weight:700;cursor:pointer}
+    #msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+    .b{max-width:82%;padding:10px 13px;border-radius:14px;line-height:1.45;font-size:14px}
     .u{align-self:flex-end;background:#3b82f6;color:#fff}
     .a{align-self:flex-start;background:#1e293b;border:1px solid #334155}
-    form{display:flex;gap:8px;padding:12px;background:#1e293b;border-top:1px solid #334155}
-    input{flex:1;padding:11px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff}
-    button{padding:11px 18px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
+    #bookPanel{display:none;background:#1e293b;border-top:1px solid #334155;padding:14px;max-height:55vh;overflow-y:auto}
+    #bookPanel input,#bookPanel select{width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:14px}
+    .consent{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#cbd5e1;margin:4px 0 10px}
+    .consent input{width:auto;margin:2px 0 0}
+    form.chat{display:flex;gap:8px;padding:12px;background:#1e293b;border-top:1px solid #334155}
+    form.chat input{flex:1;padding:11px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:14px}
+    button.primary{padding:11px 16px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
   </style>
 </head>
 <body>
-  <header id="hdr">AI Receptionist</header>
+  <header>
+    <span id="hdr">AI Receptionist</span>
+    <button type="button" id="toggleBook">Book a Slot</button>
+  </header>
   <div id="msgs"><div class="b a">Hi boss! Welcome sa shop namin. Anong service o sasakyan po ang gusto niyong ipa-quote?</div></div>
-  <form id="f"><input id="inp" placeholder="Magkano ceramic coating sa Fortuner?" required /><button>Send</button></form>
+
+  <div id="bookPanel">
+    <form id="bookForm">
+      <input id="bName" placeholder="Full Name" required />
+      <input id="bPhone" type="tel" placeholder="Mobile Number (09xx...)" required />
+      <input id="bCar" placeholder="Car Model (e.g. Toyota Fortuner)" required />
+      <select id="bSize">
+        <option value="Sedan">Sedan</option>
+        <option value="SUV/Pickup">SUV/Pickup</option>
+        <option value="Van">Van</option>
+      </select>
+      <select id="bSvc"></select>
+      <input id="bSlot" placeholder="Preferred Day & Time (e.g. Sat 10AM)" required />
+      <label class="consent"><input id="bConsent" type="checkbox" required /> I agree to share my details so this shop can confirm my booking (PH Data Privacy Act / RA 10173).</label>
+      <button class="primary" style="width:100%" type="submit">Confirm Booking Request</button>
+    </form>
+  </div>
+
+  <form class="chat" id="f">
+    <input id="inp" placeholder="Magkano ceramic coating sa Fortuner?" required />
+    <button class="primary">Send</button>
+  </form>
+
   <script>
     const slug = location.pathname.split('/c/')[1]?.replace(/\/$/, '');
-    fetch(`/api/c/${slug}/info`).then(r => r.json()).then(d => {
-      if (d.shop) { hdr.textContent = d.shop.name + ' — AI Receptionist'; document.title = d.shop.name; }
-    });
+    const msgs = document.getElementById('msgs');
+    const hdr = document.getElementById('hdr');
+    const bookPanel = document.getElementById('bookPanel');
+    const bSvc = document.getElementById('bSvc');
+
     function add(txt, cls) {
       const div = document.createElement('div');
-      div.className = 'b ' + cls; div.textContent = txt;
-      msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+      div.className = 'b ' + cls;
+      div.textContent = txt;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
     }
-    f.onsubmit = async (e) => {
+
+    document.getElementById('toggleBook').onclick = () => {
+      bookPanel.style.display = bookPanel.style.display === 'block' ? 'none' : 'block';
+    };
+
+    fetch(`/api/c/${encodeURIComponent(slug)}/info`).then(r => r.json()).then(d => {
+      if (d.shop) {
+        hdr.textContent = d.shop.name;
+        document.title = d.shop.name + ' — AI Receptionist';
+      }
+      if (d.pricing) {
+        bSvc.innerHTML = '';
+        Object.keys(d.pricing).forEach(svc => {
+          const opt = document.createElement('option');
+          opt.value = svc;
+          opt.textContent = svc;
+          bSvc.appendChild(opt);
+        });
+      }
+    });
+
+    document.getElementById('f').onsubmit = async (e) => {
       e.preventDefault();
-      const txt = inp.value.trim(); if (!txt) return;
-      add(txt, 'u'); inp.value = '';
-      const r = await fetch(`/api/c/${slug}/chat`, {
+      const inp = document.getElementById('inp');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      add(txt, 'u');
+      inp.value = '';
+      const r = await fetch(`/api/c/${encodeURIComponent(slug)}/chat`, {
         method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ message: txt })
       });
       const d = await r.json();
       add(d.reply || d.error || 'Error', 'a');
+    };
+
+    document.getElementById('bookForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch(`/api/c/${encodeURIComponent(slug)}/book`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          customer_name: bName.value,
+          phone: bPhone.value,
+          car_model: bCar.value,
+          car_size: bSize.value,
+          service_type: bSvc.value,
+          preferred_slot: bSlot.value,
+          npc_consent: bConsent.checked
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) { add(d.error || 'Could not save booking.', 'a'); return; }
+      bookPanel.style.display = 'none';
+      e.target.reset();
+      add(`Booking received! ${d.booking.service_type} (est. ₱${Number(d.booking.quoted_price_php).toLocaleString('en-PH')}) for ${d.booking.preferred_slot}. The shop will contact you soon.`, 'a');
     };
   </script>
 </body>
