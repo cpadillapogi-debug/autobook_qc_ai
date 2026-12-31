@@ -195,11 +195,11 @@ app.post('/api/tenants/:tenantId/ai/receptionist', async (req, res) => {
       );
       const data = await r.json();
       const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!r.ok) { return res.json({ reply: '[Gemini ' + r.status + '] ' + (data?.error?.message || 'Error'), mode: 'local-mock', ai_used_month: tenant.ai_used_month }); } if (reply) {
+      if (reply) {
         logAudit('ai.reply', tenant.id, { mode: 'gemini' });
         return res.json({ reply, mode: 'gemini', ai_used_month: tenant.ai_used_month });
       }
-    } catch (err) { return res.json({ reply: '[Gemini catch] ' + err.message, mode: 'local-mock', ai_used_month: tenant.ai_used_month }); } //
+    } catch {
       // fall through to local smart reply
     }
   }
