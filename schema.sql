@@ -9,3 +9,26 @@ CREATE TABLE feature_flags (tenant_id uuid NOT NULL REFERENCES tenants(id) ON DE
 CREATE TABLE audit_logs (id bigserial PRIMARY KEY,actor_user_id uuid REFERENCES users(id),impersonator_admin_id uuid REFERENCES users(id),impersonation_reason text,tenant_id uuid REFERENCES tenants(id),action text NOT NULL,target_type text,target_id text,ip_address inet,metadata jsonb NOT NULL DEFAULT '{}'::jsonb,created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE leads ENABLE ROW LEVEL SECURITY;
 CREATE POLICY leads_tenant_isolation ON leads USING (tenant_id = current_setting('app.current_tenant_id',true)::uuid) WITH CHECK (tenant_id = current_setting('app.current_tenant_id',true)::uuid);
+CREATE TABLE IF NOT EXISTS plans (
+  code text PRIMARY KEY,
+  name text NOT NULL,
+  price_php int NOT NULL DEFAULT 0,
+  monthly_ai_quota int NOT NULL DEFAULT 500,
+  features jsonb NOT NULL DEFAULT '[]'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO plans (code, name, price_php, monthly_ai_quota, features) VALUES
+  ('trial', 'Free Trial', 0, 100, '["Taglish AI Receptionist","Public Chat Link"]'::jsonb),
+  ('founding_qc', 'Founding QC', 1499, 1500, '["Taglish AI Receptionist","Public Chat Link","Website Widget","Custom Pricing"]'::jsonb),
+  ('pro', 'Pro', 2999, 5000, '["Everything in Founding QC","Priority Support","Multi-bay Tracking"]'::jsonb)
+ON CONFLICT (code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS tenant_pricing (
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  service_name text NOT NULL,
+  car_size text NOT NULL CHECK (car_size IN ('Sedan','SUV/Pickup','Van')),
+  price_php int NOT NULL CHECK (price_php >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, service_name, car_size)
+);

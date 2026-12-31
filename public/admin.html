@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AutoBook QC — Super Admin</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:24px}
+    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+    button{padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer}
+    button.danger{background:#ef4444} button.sec{background:#334155}
+    .card{background:#1e293b;padding:20px;border-radius:12px;margin-bottom:20px;overflow-x:auto}
+    h2{margin:0 0 14px;font-size:18px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{text-align:left;padding:10px;border-bottom:1px solid #334155}
+    input,select{padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff}
+    .badge{padding:3px 8px;border-radius:99px;font-size:12px;background:#0ea5e9;color:#fff}
+    .badge.suspended{background:#ef4444}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1>Super Admin Control Panel</h1>
+    <button class="sec" onclick="logout()">Sign Out</button>
+  </div>
+
+  <div class="card">
+    <h2>Subscription Plans & Quotas</h2>
+    <table>
+      <thead><tr><th>Code</th><th>Name</th><th>Price (PHP)</th><th>Monthly AI Quota</th><th>Action</th></tr></thead>
+      <tbody id="plansBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Shops / Tenants</h2>
+    <table>
+      <thead><tr><th>Shop</th><th>Slug</th><th>Plan</th><th>Status</th><th>AI Used / Quota</th><th>Action</th></tr></thead>
+      <tbody id="tenantsBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Recent Audit Logs</h2>
+    <table>
+      <thead><tr><th>Time</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody id="auditsBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function load() {
+      const r = await fetch('/api/admin/overview');
+      if (r.status === 401 || r.status === 403) { location.href = '/login'; return; }
+      const d = await r.json();
+
+      plansBody.innerHTML = d.plans.map(p => `
+        <tr>
+          <td><b>${p.code}</b></td>
+          <td><input id="pn-${p.code}" value="${p.name}" /></td>
+          <td><input id="pp-${p.code}" type="number" value="${p.price_php}" style="width:90px" /></td>
+          <td><input id="pq-${p.code}" type="number" value="${p.monthly_ai_quota}" style="width:90px" /></td>
+          <td><button onclick="savePlan('${p.code}')">Save</button></td>
+        </tr>`).join('');
+
+      tenantsBody.innerHTML = d.tenants.map(t => `
+        <tr>
+          <td><b>${t.name}</b><br><small>${t.billing_email || ''}</small></td>
+          <td><a href="/c/${t.slug}" target="_blank" style="color:#38bdf8">/c/${t.slug}</a></td>
+          <td>
+            <select id="tp-${t.id}">
+              ${d.plans.map(p => `<option value="${p.code}" ${p.code===t.plan_code?'selected':''}>${p.name}</option>`).join('')}
+            </select>
+          </td>
+          <td>
+            <select id="ts-${t.id}">
+              <option value="active" ${t.status==='active'?'selected':''}>active</option>
+              <option value="grace" ${t.status==='grace'?'selected':''}>grace</option>
+              <option value="suspended" ${t.status==='suspended'?'selected':''}>suspended</option>
+            </select>
+          </td>
+          <td>${t.ai_used_month} / <input id="tq-${t.id}" type="number" value="${t.monthly_ai_quota}" style="width:75px" /></td>
+          <td><button onclick="saveTenant('${t.id}')">Update</button></td>
+        </tr>`).join('');
+
+      auditsBody.innerHTML = d.audits.map(a => `
+        <tr><td>${new Date(a.created_at).toLocaleString()}</td><td><b>${a.action}</b></td><td><code>${JSON.stringify(a.metadata)}</code></td></tr>
+      `).join('') || '<tr><td colspan="3">No audit events yet.</td></tr>';
+    }
+
+    async function savePlan(code) {
+      await fetch(`/api/admin/plans/${code}`, {
+        method: 'PUT', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('pn-'+code).value,
+          price_php: Number(document.getElementById('pp-'+code).value),
+          monthly_ai_quota: Number(document.getElementById('pq-'+code).value)
+        })
+      });
+      load();
+    }
+
+    async function saveTenant(id) {
+      await fetch(`/api/admin/tenants/${id}`, {
+        method: 'PUT', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          plan_code: document.getElementById('tp-'+id).value,
+          status: document.getElementById('ts-'+id).value,
+          monthly_ai_quota: Number(document.getElementById('tq-'+id).value)
+        })
+      });
+      load();
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      location.href = '/login';
+    }
+    load();
+  </script>
+</body>
+</html>

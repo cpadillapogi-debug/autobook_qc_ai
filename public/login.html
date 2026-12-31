@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AutoBook QC — Sign In</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
+    .card{background:#1e293b;padding:28px;border-radius:14px;width:100%;max-width:400px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+    h1{margin:0 0 6px;font-size:22px} p{margin:0 0 20px;color:#94a3b8;font-size:14px}
+    .tabs{display:flex;gap:8px;margin-bottom:16px}
+    .tab{flex:1;padding:8px;border:1px solid #334155;background:transparent;color:#cbd5e1;border-radius:8px;cursor:pointer;font-weight:600}
+    .tab.active{background:#3b82f6;border-color:#3b82f6;color:#fff}
+    input{width:100%;box-sizing:border-box;padding:11px 12px;margin-bottom:12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
+    button[type=submit]{width:100%;padding:12px;background:#3b82f6;border:none;border-radius:8px;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+    .err{color:#f87171;font-size:13px;margin-top:10px;min-height:18px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>AutoBook QC</h1>
+    <p>Shop Owner & Platform Admin Portal</p>
+    <div class="tabs">
+      <button type="button" class="tab active" id="t-login">Sign In</button>
+      <button type="button" class="tab" id="t-signup">Create Shop</button>
+    </div>
+    <form id="form">
+      <input type="text" id="shop" placeholder="Shop Name (e.g. QC Shine Autodetail)" class="hidden" />
+      <input type="email" id="email" placeholder="Email address" required />
+      <input type="password" id="password" placeholder="Password" required />
+      <button type="submit" id="submitBtn">Sign In</button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+  <script>
+    let mode = 'login';
+    const tLogin = document.getElementById('t-login');
+    const tSignup = document.getElementById('t-signup');
+    const shopInput = document.getElementById('shop');
+    const submitBtn = document.getElementById('submitBtn');
+    const errEl = document.getElementById('err');
+
+    tLogin.onclick = () => { mode='login'; tLogin.classList.add('active'); tSignup.classList.remove('active'); shopInput.classList.add('hidden'); submitBtn.textContent='Sign In'; errEl.textContent=''; };
+    tSignup.onclick = () => { mode='signup'; tSignup.classList.add('active'); tLogin.classList.remove('active'); shopInput.classList.remove('hidden'); submitBtn.textContent='Create Shop Account'; errEl.textContent=''; };
+
+    document.getElementById('form').onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const body = { email: email.value, password: password.value };
+      if (mode === 'signup') body.shop_name = shop.value;
+      const r = await fetch(`/api/auth/${mode}`, {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (!r.ok) { errEl.textContent = d.error || 'Something went wrong.'; return; }
+      location.href = d.redirect || '/dashboard';
+    };
+  </script>
+</body>
+</html>

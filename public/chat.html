@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Receptionist</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;display:flex;flex-direction:column;height:100vh}
+    header{background:#1e293b;padding:16px 20px;font-weight:700;font-size:17px;border-bottom:1px solid #334155}
+    #msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+    .b{max-width:80%;padding:10px 14px;border-radius:14px;line-height:1.45;font-size:14px}
+    .u{align-self:flex-end;background:#3b82f6;color:#fff}
+    .a{align-self:flex-start;background:#1e293b;border:1px solid #334155}
+    form{display:flex;gap:8px;padding:12px;background:#1e293b;border-top:1px solid #334155}
+    input{flex:1;padding:11px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff}
+    button{padding:11px 18px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
+  </style>
+</head>
+<body>
+  <header id="hdr">AI Receptionist</header>
+  <div id="msgs"><div class="b a">Hi boss! Welcome sa shop namin. Anong service o sasakyan po ang gusto niyong ipa-quote?</div></div>
+  <form id="f"><input id="inp" placeholder="Magkano ceramic coating sa Fortuner?" required /><button>Send</button></form>
+  <script>
+    const slug = location.pathname.split('/c/')[1]?.replace(/\/$/, '');
+    fetch(`/api/c/${slug}/info`).then(r => r.json()).then(d => {
+      if (d.shop) { hdr.textContent = d.shop.name + ' — AI Receptionist'; document.title = d.shop.name; }
+    });
+    function add(txt, cls) {
+      const div = document.createElement('div');
+      div.className = 'b ' + cls; div.textContent = txt;
+      msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight;
+    }
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const txt = inp.value.trim(); if (!txt) return;
+      add(txt, 'u'); inp.value = '';
+      const r = await fetch(`/api/c/${slug}/chat`, {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ message: txt })
+      });
+      const d = await r.json();
+      add(d.reply || d.error || 'Error', 'a');
+    };
+  </script>
+</body>
+</html>

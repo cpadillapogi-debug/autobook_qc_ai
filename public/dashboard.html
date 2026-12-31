@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AutoBook QC — Owner Dashboard</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:24px}
+    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    .card{background:#1e293b;padding:20px;border-radius:12px;margin-bottom:20px;overflow-x:auto}
+    button{padding:9px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer}
+    button.sec{background:#334155}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{text-align:left;padding:10px;border-bottom:1px solid #334155}
+    input{padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;width:100px}
+    pre{background:#0f172a;padding:12px;border-radius:8px;overflow-x:auto;font-size:13px;color:#38bdf8}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1 id="shopName" style="margin:0">Loading...</h1>
+      <small id="meta" style="color:#94a3b8"></small>
+    </div>
+    <button class="sec" onclick="logout()">Sign Out</button>
+  </div>
+
+  <div class="card">
+    <h2>Your Client AI Receptionist Link & Website Widget</h2>
+    <p style="font-size:14px;color:#cbd5e1">Share this link on Facebook, Instagram, or Messenger so clients can talk to your Taglish AI Receptionist directly:</p>
+    <pre id="shareLink"></pre>
+    <p style="font-size:14px;color:#cbd5e1">Or paste this snippet before <code>&lt;/body&gt;</code> on your website to add a floating chat bubble:</p>
+    <pre id="embedCode"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Custom PHP Pricing Table</h2>
+    <table>
+      <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th></tr></thead>
+      <tbody id="priceBody"></tbody>
+    </table>
+    <br />
+    <button onclick="savePricing()">Save Prices</button>
+    <span id="savedMsg" style="margin-left:10px;color:#4ade80;font-size:14px"></span>
+  </div>
+
+  <script>
+    let currentPricing = {};
+    async function load() {
+      const r = await fetch('/api/owner/overview');
+      if (r.status === 401) { location.href = '/login'; return; }
+      const d = await r.json();
+      if (!d.tenant) return;
+
+      shopName.textContent = d.tenant.name;
+      meta.textContent = `Plan: ${d.tenant.plan_code} • Status: ${d.tenant.status} • AI Replies: ${d.tenant.ai_used_month}/${d.tenant.monthly_ai_quota}`;
+      const url = `${location.origin}/c/${d.tenant.slug}`;
+      shareLink.textContent = url;
+      embedCode.textContent = `<script src="${location.origin}/widget.js" data-shop="${d.tenant.slug}" defer></` + `script>`;
+
+      currentPricing = d.pricing;
+      priceBody.innerHTML = Object.entries(d.pricing).map(([svc, sizes]) => `
+        <tr>
+          <td><b>${svc}</b></td>
+          <td><input type="number" data-svc="${svc}" data-size="Sedan" value="${sizes.Sedan ?? 0}" /></td>
+          <td><input type="number" data-svc="${svc}" data-size="SUV/Pickup" value="${sizes['SUV/Pickup'] ?? 0}" /></td>
+          <td><input type="number" data-svc="${svc}" data-size="Van" value="${sizes.Van ?? 0}" /></td>
+        </tr>`).join('');
+    }
+
+    async function savePricing() {
+      const pricing = structuredClone(currentPricing);
+      document.querySelectorAll('#priceBody input').forEach(inp => {
+        pricing[inp.dataset.svc][inp.dataset.size] = Number(inp.value);
+      });
+      const r = await fetch('/api/owner/pricing', {
+        method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ pricing })
+      });
+      if (r.ok) { savedMsg.textContent = 'Prices saved!'; setTimeout(() => savedMsg.textContent='', 2500); }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      location.href = '/login';
+    }
+    load();
+  </script>
+</body>
+</html>
