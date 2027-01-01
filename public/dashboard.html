@@ -20,6 +20,7 @@
     button.sm{min-height:36px;padding:6px 12px;font-size:13px}
     .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
     .lead-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
     pre{background:#0b1120;border:1px solid #1f2937;padding:12px;border-radius:10px;overflow-x:auto;font-size:13px;color:#38bdf8;margin:8px 0 0}
     table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
     th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #1f2937}
@@ -46,6 +47,17 @@
 
     <div class="card">
       <h2>Customer Bookings &amp; Leads</h2>
+      <div class="toolbar">
+        <input id="leadSearch" type="search" placeholder="Search name, phone, car, service..." oninput="renderLeads()" style="min-width:230px;flex:1" />
+        <select id="stageFilter" onchange="renderLeads()">
+          <option value="">All Stages</option>
+          <option value="New Inquiry">New Inquiry</option>
+          <option value="Quoted">Quoted</option>
+          <option value="Slot Reserved">Slot Reserved</option>
+          <option value="Completed">Completed</option>
+        </select>
+        <button class="sec sm" onclick="exportLeadsCsv()">Export CSV</button>
+      </div>
       <div id="leadsWrap">Loading bookings...</div>
     </div>
 
@@ -62,8 +74,15 @@
 
     <div class="card">
       <h2>Custom PHP Pricing Table</h2>
+      <div class="toolbar">
+        <input id="newServiceName" type="text" placeholder="New service (e.g. Ceramic Coating)" style="min-width:220px;flex:1" />
+        <input id="newSedanPrice" class="price" type="number" inputmode="numeric" placeholder="Sedan ₱" />
+        <input id="newSuvPrice" class="price" type="number" inputmode="numeric" placeholder="SUV ₱" />
+        <input id="newVanPrice" class="price" type="number" inputmode="numeric" placeholder="Van ₱" />
+        <button class="sec sm" onclick="addService()">Add Service</button>
+      </div>
       <table>
-        <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th></tr></thead>
+        <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th><th>Action</th></tr></thead>
         <tbody id="priceBody"></tbody>
       </table>
       <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap">
@@ -77,6 +96,7 @@
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const STAGES = ['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed'];
     let currentPricing = {};
+    let allLeads = [];
 
     async function copyText(id, btn) {
       const txt = document.getElementById(id).textContent;
@@ -84,6 +104,93 @@
       const old = btn.textContent;
       btn.textContent = 'Copied!';
       setTimeout(() => btn.textContent = old, 1500);
+    }
+
+    function getFilteredLeads() {
+      const q = (document.getElementById('leadSearch')?.value || '').trim().toLowerCase();
+      const stage = document.getElementById('stageFilter')?.value || '';
+      return allLeads.filter(l => {
+        if (stage && l.stage !== stage) return false;
+        if (!q) return true;
+        const hay = [l.customer_name, l.phone, l.car_model, l.car_size, l.service_type, l.preferred_slot, l.stage]
+          .map(x => String(x || '').toLowerCase()).join(' ');
+        return hay.includes(q);
+      });
+    }
+
+    function renderLeads() {
+      const leads = getFilteredLeads();
+      const leadsWrap = document.getElementById('leadsWrap');
+      if (!leads.length) {
+        leadsWrap.innerHTML = '<div style="color:#94a3b8;font-size:14px">No matching bookings.</div>';
+        return;
+      }
+      leadsWrap.innerHTML = `<table>
+        <thead><tr><th>Customer</th><th>Vehicle / Service</th><th>Quote</th><th>Slot</th><th>Stage</th></tr></thead>
+        <tbody>
+          ${leads.map(l => `
+            <tr>
+              <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
+              <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:#94a3b8">${esc(l.service_type)}</small></td>
+              <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
+              <td>${esc(l.preferred_slot)}</td>
+              <td>
+                <div class="lead-actions">
+                  <select onchange="updateStage('${esc(l.id)}', this.value)">
+                    ${STAGES.map(s => `<option value="${esc(s)}" ${s===l.stage?'selected':''}>${esc(s)}</option>`).join('')}
+                  </select>
+                  <button class="danger sm" onclick="deleteLead('${esc(l.id)}', this)">Delete</button>
+                </div>
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    function exportLeadsCsv() {
+      const leads = getFilteredLeads();
+      const cols = ['customer_name','phone','car_model','car_size','service_type','quoted_price_php','preferred_slot','stage'];
+      const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [cols.join(','), ...leads.map(l => cols.map(c => csvCell(l[c])).join(','))];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'autobook-qc-leads.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function renderPricing() {
+      const priceBody = document.getElementById('priceBody');
+      priceBody.innerHTML = Object.entries(currentPricing).map(([svc, sizes]) => `
+        <tr>
+          <td><b>${esc(svc)}</b></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Sedan" value="${Number(sizes.Sedan ?? 0)}" /></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="SUV/Pickup" value="${Number(sizes['SUV/Pickup'] ?? 0)}" /></td>
+          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Van" value="${Number(sizes.Van ?? 0)}" /></td>
+          <td><button class="danger sm" onclick="removeService('${esc(svc)}')">Remove</button></td>
+        </tr>`).join('');
+    }
+
+    function addService() {
+      const inp = document.getElementById('newServiceName');
+      const name = (inp.value || '').trim();
+      if (!name) return;
+      currentPricing[name] = {
+        Sedan: Number(document.getElementById('newSedanPrice').value || 0),
+        'SUV/Pickup': Number(document.getElementById('newSuvPrice').value || 0),
+        Van: Number(document.getElementById('newVanPrice').value || 0)
+      };
+      inp.value = '';
+      document.getElementById('newSedanPrice').value = '';
+      document.getElementById('newSuvPrice').value = '';
+      document.getElementById('newVanPrice').value = '';
+      renderPricing();
+    }
+
+    function removeService(svc) {
+      delete currentPricing[svc];
+      renderPricing();
     }
 
     async function load() {
@@ -102,42 +209,11 @@
       document.getElementById('embedCode').textContent =
         `<script src="${location.origin}/widget.js" data-shop="${d.tenant.slug}" defer></` + `script>`;
 
-      const leads = d.leads || [];
-      const leadsWrap = document.getElementById('leadsWrap');
-      if (!leads.length) {
-        leadsWrap.innerHTML = '<div style="color:#94a3b8;font-size:14px">No bookings yet. Share your link above to start capturing leads!</div>';
-      } else {
-        leadsWrap.innerHTML = `<table>
-          <thead><tr><th>Customer</th><th>Vehicle / Service</th><th>Quote</th><th>Slot</th><th>Stage</th></tr></thead>
-          <tbody>
-            ${leads.map(l => `
-              <tr>
-                <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
-                <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:#94a3b8">${esc(l.service_type)}</small></td>
-                <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
-                <td>${esc(l.preferred_slot)}</td>
-                <td>
-                  <div class="lead-actions">
-                    <select onchange="updateStage('${esc(l.id)}', this.value)">
-                      ${STAGES.map(s => `<option value="${esc(s)}" ${s===l.stage?'selected':''}>${esc(s)}</option>`).join('')}
-                    </select>
-                    <button class="danger sm" onclick="deleteLead('${esc(l.id)}', this)">Delete</button>
-                  </div>
-                </td>
-              </tr>`).join('')}
-          </tbody>
-        </table>`;
-      }
+      allLeads = d.leads || [];
+      renderLeads();
 
       currentPricing = d.pricing || {};
-      const priceBody = document.getElementById('priceBody');
-      priceBody.innerHTML = Object.entries(currentPricing).map(([svc, sizes]) => `
-        <tr>
-          <td><b>${esc(svc)}</b></td>
-          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Sedan" value="${Number(sizes.Sedan ?? 0)}" /></td>
-          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="SUV/Pickup" value="${Number(sizes['SUV/Pickup'] ?? 0)}" /></td>
-          <td><input class="price" inputmode="numeric" type="number" data-svc="${esc(svc)}" data-size="Van" value="${Number(sizes.Van ?? 0)}" /></td>
-        </tr>`).join('');
+      renderPricing();
     }
 
     async function updateStage(id, stage) {
@@ -178,6 +254,7 @@
       });
       const savedMsg = document.getElementById('savedMsg');
       if (r.ok) {
+        currentPricing = pricing;
         savedMsg.textContent = 'Prices saved!';
         setTimeout(() => savedMsg.textContent = '', 2500);
       } else {
