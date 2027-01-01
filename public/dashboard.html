@@ -550,7 +550,20 @@
     async function logout() {
       await fetch('/api/auth/logout', { method: 'POST' });
       location.href = '/login';
-    }
+    } 
+setInterval(async () => {
+      if (!document.getElementById('paywall')?.classList.contains('open')) return;
+      try {
+        const r = await fetch('/api/owner/subscription/status');
+        if (!r.ok) return;
+        const st = await r.json();
+        if (st.active && isLocked) {
+          isLocked = false;
+          document.getElementById('paywall').classList.remove('open');
+          load();
+        }
+      } catch (_e) {}
+    }, 15000);
     load();
   </script>
 </body>
