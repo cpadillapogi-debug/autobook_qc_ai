@@ -657,4 +657,49 @@ router.delete('/api/admin/tenants/:id', requireAuth, async (req, res) => {
     res.status(500).json({ error: 'Failed to delete shop.' });
   }
 });
+// Update a shop's subscription status and/or plan
+router.put('/api/admin/tenants/:id', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only.' });
+
+    const { status, plan_code } = req.body || {};
+    const allowedStatuses = ['active', 'grace', 'trial', 'suspended'];
+    const allowedPlans = ['starter', 'growth', 'pro'];
+
+    if (status && !allowedStatuses.includes(String(status).toLowerCase())) {
+      return res.status(400).json({ error: 'Invalid status.' });
+    }
+    if (plan_code && !allowedPlans.includes(String(plan_code).toLowerCase())) {
+      return res.status(400).json({ error: 'Invalid plan.' });
+    }
+
+    const updates = [];
+    const params = [];
+
+    if (status) {
+      params.push(String(status).toLowerCase());
+      updates.push(`status = $${params.length}`);
+    }
+    if (plan_code) {
+      params.push(String(plan_code).toLowerCase());
+      updates.push(`plan_code = $${params.length}`);
+    }
+
+    if (!updates.length) {
+      return res.status(400).json({ error: 'Nothing to update.' });
+    }
+
+    params.push(req.params.id);
+    const { rows } = await pool.query(
+      `UPDATE tenants SET ${updates.join(', ')} WHERE id = $${params.length} RETURNING id, name, slug, plan_code, status`,
+      params
+    );
+
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found.' });
+    res.json({ updated: true, tenant: rows[0] });
+  } catch (err) {
+    console.error('Update tenant error:', err.message);
+    res.status(500).json({ error: 'Failed to update shop.' });
+  }
+});
 export default router;
