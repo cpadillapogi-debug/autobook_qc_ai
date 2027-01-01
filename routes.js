@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { pool, getTenantPricing, DEFAULT_PRICING } from './db.js';
 import {
@@ -38,6 +39,35 @@ function computeTrialMeta(tenant) {
     trial_days_left: daysLeft,
     trial_expired: trialExpired,
   };
+}
+
+
+async function requireActiveTenant(req, res, next) {
+  try {
+    if (!req.user?.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const { rows } = await pool.query(
+      'SELECT id, slug, name, plan_code, status, monthly_ai_quota, ai_used_month, created_at FROM tenants WHERE id = $1',
+      [req.user.tenantId]
+    );
+    const tenant = rows[0];
+    if (!tenant) return res.status(404).json({ error: 'Shop not found.' });
+    const trialMeta = computeTrialMeta(tenant);
+    if (trialMeta.trial_expired && tenant.status === 'active') {
+      await pool.query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [tenant.id]);
+      tenant.status = 'suspended';
+    }
+    if (tenant.status === 'suspended' || trialMeta.trial_expired) {
+      return res.status(402).json({
+        error: 'Subscription required. Your 14-day free trial has ended or your account is suspended.',
+        code: 'SUBSCRIPTION_REQUIRED',
+      });
+    }
+    req.tenant = tenant;
+    next();
+  } catch (err) {
+    console.error('Firewall error:', err.message);
+    res.status(500).json({ error: 'Subscription check failed.' });
+  }
 }
 
 // Verify user still belongs to the tenant in Postgres
@@ -218,6 +248,12 @@ router.post('/api/owner/subscription/request', requireAuth, async (req, res) => 
     if (!plan) return res.status(400).json({ error: 'Please select a valid subscription plan.' });
     if (gcashRef.length < 6) return res.status(400).json({ error: 'Please enter a valid GCash reference number.' });
 
+    const { rows: dupRows } = await pool.query(
+      "SELECT id FROM audit_logs WHERE action = 'owner.subscription.request' AND metadata->>'gcash_ref' = $1 LIMIT 1",
+      [gcashRef]
+    );
+    if (dupRows[0]) return res.status(409).json({ error: 'This GCash reference number was already submitted.' });
+
     const meta = {
       plan_code: plan.code,
       plan_name: plan.name,
@@ -241,7 +277,7 @@ router.post('/api/owner/subscription/request', requireAuth, async (req, res) => 
   }
 });
 
-router.put('/api/owner/pricing', requireAuth, async (req, res) => {
+router.put('/api/owner/pricing', requireAuth, requireActiveTenant, async (req, res) => {
   try {
     if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
     const member = await verifyMembership(req.user.userId, req.user.tenantId);
@@ -283,7 +319,7 @@ router.put('/api/owner/pricing', requireAuth, async (req, res) => {
   }
 });
 
-router.put('/api/owner/leads/:id', requireAuth, async (req, res) => {
+router.put('/api/owner/leads/:id', requireAuth, requireActiveTenant, async (req, res) => {
   try {
     if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
     const member = await verifyMembership(req.user.userId, req.user.tenantId);
@@ -307,7 +343,7 @@ router.put('/api/owner/leads/:id', requireAuth, async (req, res) => {
   }
 });
 
-router.delete('/api/owner/leads/:id', requireAuth, async (req, res) => {
+router.delete('/api/owner/leads/:id', requireAuth, requireActiveTenant, async (req, res) => {
   try {
     if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
     const member = await verifyMembership(req.user.userId, req.user.tenantId);
@@ -548,6 +584,63 @@ router.post('/api/c/:slug/book', async (req, res) => {
   } catch (err) {
     console.error('Booking error:', err.message);
     res.status(500).json({ error: 'Could not save booking.' });
+  }
+});
+
+
+router.get('/api/owner/subscription/status', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const { rows } = await pool.query(
+      'SELECT id, plan_code, status, monthly_ai_quota, ai_used_month, created_at FROM tenants WHERE id = $1',
+      [req.user.tenantId]
+    );
+    const tenant = rows[0];
+    if (!tenant) return res.status(404).json({ error: 'Shop not found.' });
+    const trialMeta = computeTrialMeta(tenant);
+    res.json({
+      active: tenant.status === 'active' && !trialMeta.trial_expired,
+      plan_code: tenant.plan_code,
+      status: tenant.status,
+      monthly_ai_quota: tenant.monthly_ai_quota,
+      ...trialMeta,
+    });
+  } catch (err) {
+    console.error('Subscription status error:', err.message);
+    res.status(500).json({ error: 'Failed to check subscription.' });
+  }
+});
+
+router.post('/api/webhooks/hitpay', async (req, res) => {
+  try {
+    const salt = process.env.HITPAY_WEBHOOK_SALT;
+    const signature = req.headers['hitpay-signature'];
+    const rawPayload = JSON.stringify(req.body || {});
+    if (salt && signature) {
+      const expected = crypto.createHmac('sha256', salt).update(rawPayload).digest('hex');
+      const a = Buffer.from(String(signature), 'utf8');
+      const b = Buffer.from(expected, 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'Invalid webhook signature.' });
+      }
+    }
+    const eventObject = String(req.headers['hitpay-event-object'] || '');
+    const eventType = String(req.headers['hitpay-event-type'] || '');
+    const data = req.body || {};
+    const tenantId = data.reference_number || data.metadata?.tenant_id || null;
+    if (eventObject === 'recurring_billing' && eventType === 'subscription_updated' && tenantId) {
+      await pool.query('UPDATE tenants SET status = $2 WHERE id = $1', [tenantId, data.status === 'active' ? 'active' : 'suspended']);
+    } else if (eventObject === 'charge' && eventType === 'created' && tenantId && data.status === 'succeeded') {
+      await pool.query("UPDATE tenants SET status = 'active' WHERE id = $1", [tenantId]);
+    }
+    await pool.query(
+      'INSERT INTO audit_logs (tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5)',
+      [tenantId, 'webhook.hitpay.' + eventObject + '.' + eventType, 'tenant', tenantId, rawPayload]
+    );
+    res.status(200).json({ received: true });
+  } catch (err) {
+    console.error('HitPay webhook error:', err.message);
+    res.status(500).json({ error: 'Webhook processing failed.' });
   }
 });
 
