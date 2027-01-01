@@ -3,46 +3,93 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#090d16" />
   <link rel="manifest" href="/manifest.json" />
   <title>AutoBook QC — Owner Dashboard</title>
   <style>
+    :root{
+      --bg:#090d16; --panel:#111827; --panel2:#0f172a; --line:#1e293b;
+      --text:#f8fafc; --muted:#94a3b8; --blue:#2563eb; --blue2:#3b82f6;
+      --green:#10b981; --amber:#f59e0b; --red:#ef4444; --gcash:#007dfe;
+    }
     *{box-sizing:border-box}
-    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:16px}
-    .wrap{max-width:1080px;margin:0 auto}
-    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-    h1{margin:0;font-size:22px} h2{margin:0 0 12px;font-size:17px}
-    .meta{color:#94a3b8;font-size:13px;margin-top:4px}
-    .card{background:#111827;border:1px solid #1f2937;padding:18px;border-radius:14px;margin-bottom:18px;overflow-x:auto}
-    button,.btn{min-height:42px;padding:9px 14px;border-radius:10px;border:none;background:#3b82f6;color:#fff;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-    button.sec{background:#1f2937;border:1px solid #374151}
-    button.danger{background:#7f1d1d;border:1px solid #dc2626}
-    button.sm{min-height:36px;padding:6px 12px;font-size:13px}
-    .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-    .lead-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-    .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-    pre{background:#0b1120;border:1px solid #1f2937;padding:12px;border-radius:10px;overflow-x:auto;font-size:13px;color:#38bdf8;margin:8px 0 0}
-    table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
-    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #1f2937}
-    input,select{padding:9px 10px;border-radius:8px;border:1px solid #374151;background:#0b1120;color:#fff;font-size:14px}
+    body{font-family:Inter,system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top,#111d38 0%,var(--bg) 42%);color:var(--text);margin:0;padding:18px;min-height:100vh}
+    .wrap{max-width:1140px;margin:0 auto}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#06b6d4);display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 8px 24px rgba(37,99,235,.35)}
+    h1{margin:0;font-size:21px;letter-spacing:-.02em} h2{margin:0 0 12px;font-size:16px;letter-spacing:-.01em}
+    .meta{color:var(--muted);font-size:13px;margin-top:3px}
+    .trial-banner{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(0,125,254,.14));border:1px solid rgba(245,158,11,.35);padding:12px 16px;border-radius:14px;margin-bottom:18px;font-size:13.5px}
+    .trial-banner.show{display:flex}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+    .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+    .kpi .label{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+    .kpi .val{font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+    .card{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:16px;margin-bottom:18px;overflow-x:auto}
+    button,.btn{min-height:40px;padding:8px 14px;border-radius:10px;border:none;background:var(--blue);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;transition:.15s ease}
+    button:hover,.btn:hover{filter:brightness(1.08)}
+    button.sec,.btn.sec{background:#1e293b;border:1px solid #334155}
+    button.gcash{background:var(--gcash)}
+    button.danger{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);color:#fca5a5}
+    button.sm{min-height:34px;padding:5px 11px;font-size:12.5px}
+    .row-actions,.lead-actions,.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .toolbar{margin-bottom:14px}
+    pre{background:var(--panel2);border:1px solid var(--line);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px;color:#38bdf8;margin:8px 0 0}
+    table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:600px}
+    th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line)}
+    th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    input,select{padding:9px 11px;border-radius:9px;border:1px solid #334155;background:var(--panel2);color:#fff;font-size:13.5px}
     input.price{width:105px}
-    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;background:#1e3a8a;color:#bfdbfe}
-    .call{color:#34d399;text-decoration:none;font-weight:700}
+    .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#1e3a8a;color:#bfdbfe}
+    .call{color:#34d399;text-decoration:none;font-weight:600;font-size:12.5px}
     .msg{color:#4ade80;font-size:13px;margin-left:10px}
-    @media (max-width:640px){body{padding:12px}.card{padding:14px}}
+    /* Paywall Modal */
+    .overlay{display:none;position:fixed;inset:0;background:rgba(3,7,18,.88);backdrop-filter:blur(8px);z-index:999;padding:18px;overflow-y:auto;align-items:center;justify-content:center}
+    .overlay.open{display:flex}
+    .modal{max-width:780px;width:100%;background:#0f172a;border:1px solid #334155;border-radius:18px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+    .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+    .plan{background:#111827;border:2px solid #1e293b;border-radius:14px;padding:16px;cursor:pointer;transition:.15s}
+    .plan:hover{border-color:#3b82f6}
+    .plan.sel{border-color:var(--gcash);background:rgba(0,125,254,.12)}
+    .plan .pname{font-weight:800;font-size:15px}
+    .plan .pprice{font-size:24px;font-weight:900;margin:6px 0;color:#fff}
+    .plan .pdesc{font-size:12px;color:var(--muted)}
+    .gcash-box{background:rgba(0,125,254,.1);border:1px solid rgba(0,125,254,.45);border-radius:14px;padding:16px;margin-bottom:16px}
+    .gcash-num{font-size:22px;font-weight:900;letter-spacing:.04em;color:#fff;margin:4px 0}
+    .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .pay-status{margin-top:10px;font-size:13px;color:#4ade80;font-weight:600}
+    @media (max-width:780px){.kpis,.plans,.pay-grid{grid-template-columns:1fr 1fr}}
+    @media (max-width:520px){.kpis,.plans,.pay-grid{grid-template-columns:1fr}body{padding:12px}.card,.modal{padding:15px}}
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
-      <div>
-        <h1 id="shopName">Loading...</h1>
-        <div class="meta" id="meta"></div>
+      <div class="brand">
+        <div class="logo">AQ</div>
+        <div>
+          <h1 id="shopName">Loading...</h1>
+          <div class="meta" id="meta"></div>
+        </div>
       </div>
-      <div style="display:flex;gap:8px">
-        <a class="btn sec" id="openChatBtn" href="#" target="_blank">Open Chat</a>
-        <button class="sec" onclick="logout()">Sign Out</button>
+      <div class="row-actions">
+        <button class="gcash sm" onclick="openPaywall(false)">Upgrade / GCash</button>
+        <a class="btn sec sm" id="openChatBtn" href="#" target="_blank">Open Chat</a>
+        <button class="sec sm" onclick="logout()">Sign Out</button>
       </div>
+    </div>
+
+    <div id="trialBanner" class="trial-banner">
+      <div><b id="trialText"></b> — Subscribe via GCash anytime to keep your AI receptionist active after the 14-day demo.</div>
+      <button class="gcash sm" onclick="openPaywall(false)">Choose Plan</button>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">Total Bookings</div><div class="val" id="kpiLeads">0</div></div>
+      <div class="kpi"><div class="label">Slots Reserved</div><div class="val" id="kpiReserved">0</div></div>
+      <div class="kpi"><div class="label">Est. Revenue</div><div class="val" id="kpiRev">₱0</div></div>
+      <div class="kpi"><div class="label">AI Replies Used</div><div class="val" id="kpiAi">0/0</div></div>
     </div>
 
     <div class="card">
@@ -63,13 +110,12 @@
 
     <div class="card">
       <h2>Shareable Client Link &amp; Website Widget</h2>
-      <div style="font-size:13px;color:#94a3b8">Post this link on Facebook, Instagram, or Messenger so clients can chat and book a slot:</div>
+      <div style="font-size:13px;color:var(--muted)">Post this link on Facebook, Instagram, or Messenger so clients can chat and book a slot:</div>
       <pre id="shareLink"></pre>
-      <div class="row-actions"><button class="sm" onclick="copyText('shareLink', this)">Copy Link</button></div>
-
-      <div style="font-size:13px;color:#94a3b8;margin-top:16px">Or paste this snippet before <code>&lt;/body&gt;</code> on your website:</div>
+      <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('shareLink', this)">Copy Link</button></div>
+      <div style="font-size:13px;color:var(--muted);margin-top:16px">Or paste this snippet before <code>&lt;/body&gt;</code> on your website:</div>
       <pre id="embedCode"></pre>
-      <div class="row-actions"><button class="sm" onclick="copyText('embedCode', this)">Copy Embed Code</button></div>
+      <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('embedCode', this)">Copy Embed Code</button></div>
     </div>
 
     <div class="card">
@@ -92,18 +138,122 @@
     </div>
   </div>
 
+  <!-- GCash Subscription Paywall -->
+  <div id="paywall" class="overlay">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h2 id="paywallTitle" style="font-size:20px;margin-bottom:4px">Choose Your AutoBook QC Plan</h2>
+          <div id="paywallSub" style="font-size:13.5px;color:var(--muted)">Send payment via GCash to activate or continue your subscription.</div>
+        </div>
+        <button id="closePaywallBtn" class="sec sm" onclick="closePaywall()">Close</button>
+      </div>
+
+      <div id="planGrid" class="plans"></div>
+
+      <div class="gcash-box">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#7dd3fc;font-weight:700">Pay via GCash (Send Money)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px">
+          <div>
+            <div class="gcash-num" id="gcashNumber">09945952943</div>
+            <div style="font-size:13.5px;color:#dbeafe">Account Name: <b id="gcashName">Emiliano Jr Padilla</b></div>
+          </div>
+          <button class="gcash sm" onclick="copyText('gcashNumber', this)">Copy GCash #</button>
+        </div>
+        <div style="font-size:12px;color:#bae6fd;margin-top:8px">
+          Amount to send: <b id="selectedAmount">₱999</b> • After sending, paste your GCash Reference Number below so your shop gets activated immediately after verification.
+        </div>
+      </div>
+
+      <div class="pay-grid">
+        <input id="gcashRef" type="text" placeholder="GCash Reference No. (e.g. 100234567890)" />
+        <input id="senderName" type="text" placeholder="Your GCash Account Name" />
+      </div>
+      <div class="row-actions" style="margin-top:14px">
+        <button class="gcash" onclick="submitPayment()">Submit GCash Payment</button>
+        <button class="sec" onclick="logout()">Sign Out</button>
+      </div>
+      <div id="payStatus" class="pay-status"></div>
+    </div>
+  </div>
+
   <script>
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const STAGES = ['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed'];
     let currentPricing = {};
     let allLeads = [];
+    let plans = [];
+    let selectedPlan = 'growth';
+    let isLocked = false;
 
     async function copyText(id, btn) {
-      const txt = document.getElementById(id).textContent;
+      const txt = document.getElementById(id).textContent.trim();
       await navigator.clipboard.writeText(txt);
       const old = btn.textContent;
       btn.textContent = 'Copied!';
       setTimeout(() => btn.textContent = old, 1500);
+    }
+
+    function openPaywall(locked = false) {
+      isLocked = locked;
+      document.getElementById('closePaywallBtn').style.display = locked ? 'none' : 'inline-flex';
+      document.getElementById('paywallTitle').textContent = locked
+        ? 'Your 14-Day Free Trial Ended — Account Suspended'
+        : 'Choose Your AutoBook QC Plan';
+      document.getElementById('paywall').classList.add('open');
+      renderPlans();
+    }
+
+    function closePaywall() {
+      if (isLocked) return;
+      document.getElementById('paywall').classList.remove('open');
+    }
+
+    function renderPlans() {
+      const grid = document.getElementById('planGrid');
+      grid.innerHTML = plans.map(p => `
+        <div class="plan ${p.code === selectedPlan ? 'sel' : ''}" onclick="selectPlan('${esc(p.code)}')">
+          <div class="pname">${esc(p.name)}</div>
+          <div class="pprice">₱${Number(p.price_php).toLocaleString('en-PH')}<span style="font-size:13px;color:var(--muted);font-weight:500">/mo</span></div>
+          <div class="pdesc">${esc(p.monthly_ai_quota)} AI replies/mo • ${esc(p.desc || '')}</div>
+        </div>
+      `).join('');
+      const active = plans.find(p => p.code === selectedPlan) || plans[0];
+      if (active) {
+        document.getElementById('selectedAmount').textContent = `₱${Number(active.price_php).toLocaleString('en-PH')}`;
+      }
+    }
+
+    function selectPlan(code) {
+      selectedPlan = code;
+      renderPlans();
+    }
+
+    async function submitPayment() {
+      const statusEl = document.getElementById('payStatus');
+      const gcash_ref = document.getElementById('gcashRef').value.trim();
+      const sender_name = document.getElementById('senderName').value.trim();
+      if (gcash_ref.length < 6) {
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = 'Please enter a valid GCash reference number.';
+        return;
+      }
+      statusEl.style.color = '#93c5fd';
+      statusEl.textContent = 'Submitting payment...';
+      const r = await fetch('/api/owner/subscription/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_code: selectedPlan, gcash_ref, sender_name })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        statusEl.style.color = '#4ade80';
+        statusEl.textContent = `Submitted! Ref #${gcash_ref} received for ${d.request.plan_name}. Your account will be activated shortly after verification.`;
+        document.getElementById('gcashRef').value = '';
+      } else {
+        statusEl.style.color = '#fca5a5';
+        statusEl.textContent = d.error || 'Could not submit payment.';
+      }
     }
 
     function getFilteredLeads() {
@@ -122,7 +272,7 @@
       const leads = getFilteredLeads();
       const leadsWrap = document.getElementById('leadsWrap');
       if (!leads.length) {
-        leadsWrap.innerHTML = '<div style="color:#94a3b8;font-size:14px">No matching bookings.</div>';
+        leadsWrap.innerHTML = '<div style="color:var(--muted);font-size:14px">No matching bookings.</div>';
         return;
       }
       leadsWrap.innerHTML = `<table>
@@ -131,7 +281,7 @@
           ${leads.map(l => `
             <tr>
               <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
-              <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:#94a3b8">${esc(l.service_type)}</small></td>
+              <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:var(--muted)">${esc(l.service_type)}</small></td>
               <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
               <td>${esc(l.preferred_slot)}</td>
               <td>
@@ -201,7 +351,7 @@
 
       document.getElementById('shopName').textContent = d.tenant.name;
       document.getElementById('meta').textContent =
-        `Plan: ${d.tenant.plan_code} • Status: ${d.tenant.status} • AI Replies: ${d.tenant.ai_used_month}/${d.tenant.monthly_ai_quota}`;
+        `Plan: ${d.tenant.plan_code.toUpperCase()} • Status: ${d.tenant.status.toUpperCase()}`;
 
       const url = `${location.origin}/c/${d.tenant.slug}`;
       document.getElementById('shareLink').textContent = url;
@@ -212,8 +362,37 @@
       allLeads = d.leads || [];
       renderLeads();
 
+      const reservedCount = allLeads.filter(l => l.stage === 'Slot Reserved' || l.stage === 'Completed').length;
+      const totalRev = allLeads.reduce((sum, l) => sum + Number(l.quoted_price_php || 0), 0);
+      document.getElementById('kpiLeads').textContent = allLeads.length;
+      document.getElementById('kpiReserved').textContent = reservedCount;
+      document.getElementById('kpiRev').textContent = `₱${totalRev.toLocaleString('en-PH')}`;
+      document.getElementById('kpiAi').textContent = `${d.tenant.ai_used_month}/${d.tenant.monthly_ai_quota}`;
+
       currentPricing = d.pricing || {};
       renderPricing();
+
+      plans = d.plans || [];
+      if (d.gcash) {
+        document.getElementById('gcashNumber').textContent = d.gcash.number;
+        document.getElementById('gcashName').textContent = d.gcash.name;
+      }
+
+      if (d.tenant.plan_code === 'trial' && !d.tenant.trial_expired && d.tenant.status === 'active') {
+        document.getElementById('trialBanner').classList.add('show');
+        document.getElementById('trialText').textContent =
+          `Free Trial: ${d.tenant.trial_days_left} day${d.tenant.trial_days_left === 1 ? '' : 's'} left`;
+      }
+
+      if (d.lastPaymentRequest?.metadata?.gcash_ref) {
+        const m = d.lastPaymentRequest.metadata;
+        document.getElementById('payStatus').textContent =
+          `Last payment submitted: ${m.plan_name} (Ref #${m.gcash_ref}) — pending verification.`;
+      }
+
+      if (d.tenant.status === 'suspended' || d.tenant.trial_expired) {
+        openPaywall(true);
+      }
     }
 
     async function updateStage(id, stage) {
@@ -222,6 +401,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stage })
       });
+      load();
     }
 
     async function deleteLead(id, btn) {
@@ -230,9 +410,7 @@
       btn.disabled = true;
       btn.textContent = 'Deleting...';
       try {
-        const r = await fetch(`/api/owner/leads/${encodeURIComponent(id)}`, {
-          method: 'DELETE'
-        });
+        const r = await fetch(`/api/owner/leads/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (!r.ok) throw new Error('Delete failed');
         await load();
       } catch (_err) {

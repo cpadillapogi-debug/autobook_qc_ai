@@ -14,6 +14,32 @@ const ALLOWED_STATUSES = new Set(['active', 'grace', 'suspended']);
 const ALLOWED_SIZES = new Set(['Sedan', 'SUV/Pickup', 'Van']);
 const ALLOWED_STAGES = new Set(['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed']);
 
+const TRIAL_DAYS = 14;
+const GCASH_INFO = {
+  number: '09945952943',
+  name: 'Emiliano Jr Padilla',
+};
+const DEFAULT_PLANS = [
+  { code: 'starter', name: 'Starter', price_php: 499, monthly_ai_quota: 150, desc: 'For solo detailing shops' },
+  { code: 'growth', name: 'Growth', price_php: 999, monthly_ai_quota: 600, desc: 'Most popular for QC shops' },
+  { code: 'pro', name: 'Pro', price_php: 1999, monthly_ai_quota: 2000, desc: 'High-volume multi-bay shops' },
+];
+
+function computeTrialMeta(tenant) {
+  const createdMs = tenant.created_at ? new Date(tenant.created_at).getTime() : Date.now();
+  const trialEndsMs = createdMs + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  const remainingMs = trialEndsMs - Date.now();
+  const isTrial = tenant.plan_code === 'trial';
+  const daysLeft = isTrial ? Math.max(0, Math.ceil(remainingMs / (24 * 60 * 60 * 1000))) : null;
+  const trialExpired = isTrial && remainingMs <= 0;
+  return {
+    trial_days: TRIAL_DAYS,
+    trial_ends_at: isTrial ? new Date(trialEndsMs).toISOString() : null,
+    trial_days_left: daysLeft,
+    trial_expired: trialExpired,
+  };
+}
+
 // Verify user still belongs to the tenant in Postgres
 async function verifyMembership(userId, tenantId) {
   const { rows } = await pool.query(
@@ -139,9 +165,18 @@ router.get('/api/owner/overview', requireAuth, async (req, res) => {
     if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
 
     const { rows: tRows } = await pool.query(
-      'SELECT id, slug, name, plan_code, status, monthly_ai_quota, ai_used_month FROM tenants WHERE id = $1',
+      'SELECT id, slug, name, plan_code, status, monthly_ai_quota, ai_used_month, created_at FROM tenants WHERE id = $1',
       [req.user.tenantId]
     );
+    const tenant = tRows[0];
+    if (!tenant) return res.status(404).json({ error: 'Shop not found.' });
+
+    const trialMeta = computeTrialMeta(tenant);
+    if (trialMeta.trial_expired && tenant.status === 'active') {
+      await pool.query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [tenant.id]);
+      tenant.status = 'suspended';
+    }
+
     const pricing = await getTenantPricing(req.user.tenantId);
     const { rows: leads } = await pool.query(
       `SELECT id, customer_name, phone, car_model, car_size, service_type, quoted_price_php, preferred_slot, stage, created_at
@@ -149,10 +184,60 @@ router.get('/api/owner/overview', requireAuth, async (req, res) => {
        ORDER BY created_at DESC LIMIT 100`,
       [req.user.tenantId]
     );
-    res.json({ tenant: tRows[0], pricing, leads });
+    const { rows: pendingRows } = await pool.query(
+      `SELECT metadata, created_at FROM audit_logs
+       WHERE tenant_id = $1 AND action = 'owner.subscription.request'
+       ORDER BY created_at DESC LIMIT 1`,
+      [req.user.tenantId]
+    );
+
+    res.json({
+      tenant: { ...tenant, ...trialMeta },
+      pricing,
+      leads,
+      plans: DEFAULT_PLANS,
+      gcash: GCASH_INFO,
+      lastPaymentRequest: pendingRows[0] || null,
+    });
   } catch (err) {
     console.error('Owner overview error:', err.message);
     res.status(500).json({ error: 'Failed to load dashboard.' });
+  }
+});
+
+router.post('/api/owner/subscription/request', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const planCode = String(req.body?.plan_code || '').trim().toLowerCase();
+    const gcashRef = String(req.body?.gcash_ref || '').trim().slice(0, 60);
+    const senderName = String(req.body?.sender_name || '').trim().slice(0, 80);
+    const plan = DEFAULT_PLANS.find((p) => p.code === planCode);
+    if (!plan) return res.status(400).json({ error: 'Please select a valid subscription plan.' });
+    if (gcashRef.length < 6) return res.status(400).json({ error: 'Please enter a valid GCash reference number.' });
+
+    const meta = {
+      plan_code: plan.code,
+      plan_name: plan.name,
+      amount_php: plan.price_php,
+      monthly_ai_quota: plan.monthly_ai_quota,
+      gcash_ref: gcashRef,
+      sender_name: senderName || req.user.email,
+      gcash_receiver: GCASH_INFO.number,
+      status: 'pending_verification',
+    };
+
+    await pool.query(
+      'INSERT INTO audit_logs (actor_user_id, tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5, $6)',
+      [req.user.userId, req.user.tenantId, 'owner.subscription.request', 'tenant', req.user.tenantId, JSON.stringify(meta)]
+    );
+
+    res.json({ ok: true, request: meta });
+  } catch (err) {
+    console.error('Subscription request error:', err.message);
+    res.status(500).json({ error: 'Failed to submit GCash payment.' });
   }
 });
 
