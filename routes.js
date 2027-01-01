@@ -702,4 +702,111 @@ router.put('/api/admin/tenants/:id', requireAuth, async (req, res) => {
     res.status(500).json({ error: 'Failed to update shop.' });
   }
 });
+// Role & permission helpers (separate Super Admin from shop owners)
+function currentUser(req) {
+  return req.user || req.session?.user || null;
+}
+
+function isSuperAdminUser(user) {
+  if (!user) return false;
+  const role = String(user.role || '').toLowerCase();
+  const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  return role === 'super_admin' || role === 'admin' || perms.includes('*');
+}
+
+function requireSuperAdmin(req, res, next) {
+  const user = currentUser(req);
+  if (!user) return res.status(401).json({ error: 'Not signed in.' });
+  if (!isSuperAdminUser(user)) return res.status(403).json({ error: 'Admin only.' });
+  next();
+}
+
+function requirePermission(perm) {
+  return (req, res, next) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ error: 'Not signed in.' });
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    if (isSuperAdminUser(user) || perms.includes(perm)) return next();
+    return res.status(403).json({ error: `Missing permission: ${perm}` });
+  };
+}
+
+// Check current signed-in user role & permissions
+router.get('/api/auth/me', requireAuth, (req, res) => {
+  const u = currentUser(req) || {};
+  res.json({
+    id: u.id,
+    email: u.email,
+    role: u.role || 'owner',
+    permissions: Array.isArray(u.permissions) ? u.permissions : [],
+    tenant_id: u.tenant_id || null
+  });
+});
+
+// Update a shop's status and/or plan
+router.put('/api/admin/tenants/:id', requireAuth, requireSuperAdmin, requirePermission('tenants:write'), async (req, res) => {
+  try {
+    const { status, plan_code } = req.body || {};
+    const allowedStatuses = ['active', 'grace', 'trial', 'suspended'];
+    const allowedPlans = ['starter', 'growth', 'pro'];
+
+    if (status && !allowedStatuses.includes(String(status).toLowerCase())) {
+      return res.status(400).json({ error: 'Invalid status.' });
+    }
+    if (plan_code && !allowedPlans.includes(String(plan_code).toLowerCase())) {
+      return res.status(400).json({ error: 'Invalid plan.' });
+    }
+
+    const updates = [];
+    const params = [];
+
+    if (status) {
+      params.push(String(status).toLowerCase());
+      updates.push(`status = $${params.length}`);
+    }
+    if (plan_code) {
+      params.push(String(plan_code).toLowerCase());
+      updates.push(`plan_code = $${params.length}`);
+    }
+
+    if (!updates.length) {
+      return res.status(400).json({ error: 'Nothing to update.' });
+    }
+
+    params.push(req.params.id);
+    const { rows } = await pool.query(
+      `UPDATE tenants SET ${updates.join(', ')} WHERE id = $${params.length} RETURNING id, name, slug, plan_code, status`,
+      params
+    );
+
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found.' });
+    res.json({ updated: true, tenant: rows[0] });
+  } catch (err) {
+    console.error('Update tenant error:', err.message);
+    res.status(500).json({ error: 'Failed to update shop.' });
+  }
+});
+
+// Permanently delete a shop
+router.delete('/api/admin/tenants/:id', requireAuth, requireSuperAdmin, requirePermission('tenants:delete'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM audit_logs WHERE tenant_id = $1', [req.params.id]);
+    const { rows } = await client.query(
+      'DELETE FROM tenants WHERE id = $1 RETURNING id, name, slug',
+      [req.params.id]
+    );
+    await client.query('COMMIT');
+
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found.' });
+    res.json({ deleted: true, tenant: rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Delete tenant error:', err.message);
+    res.status(500).json({ error: 'Failed to delete shop.' });
+  } finally {
+    client.release();
+  }
+});
 export default router;
