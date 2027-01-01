@@ -222,6 +222,27 @@ router.put('/api/owner/leads/:id', requireAuth, async (req, res) => {
   }
 });
 
+router.delete('/api/owner/leads/:id', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const { rows } = await pool.query(
+      `UPDATE leads
+       SET deleted_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+       RETURNING id`,
+      [req.params.id, req.user.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Booking not found.' });
+    res.json({ ok: true, id: rows[0].id });
+  } catch (err) {
+    console.error('Lead delete error:', err.message);
+    res.status(500).json({ error: 'Failed to delete booking.' });
+  }
+});
+
 // ---------- SUPER ADMIN ----------
 router.get('/api/admin/overview', requirePlatformAdmin, async (_req, res) => {
   try {
