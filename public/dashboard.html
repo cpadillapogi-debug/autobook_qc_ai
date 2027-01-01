@@ -14,18 +14,25 @@
     }
     *{box-sizing:border-box}
     body{font-family:Inter,system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top,#111d38 0%,var(--bg) 42%);color:var(--text);margin:0;padding:18px;min-height:100vh}
-    .wrap{max-width:1140px;margin:0 auto}
-    .top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+    .wrap{max-width:1160px;margin:0 auto}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
     .brand{display:flex;align-items:center;gap:12px}
-    .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#06b6d4);display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 8px 24px rgba(37,99,235,.35)}
+    .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#06b6d4);display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 8px 24px rgba(37,99,235,.35)}
     h1{margin:0;font-size:21px;letter-spacing:-.02em} h2{margin:0 0 12px;font-size:16px;letter-spacing:-.01em}
     .meta{color:var(--muted);font-size:13px;margin-top:3px}
-    .trial-banner{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(0,125,254,.14));border:1px solid rgba(245,158,11,.35);padding:12px 16px;border-radius:14px;margin-bottom:18px;font-size:13.5px}
+    .trial-banner{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(0,125,254,.14));border:1px solid rgba(245,158,11,.35);padding:12px 16px;border-radius:14px;margin-bottom:16px;font-size:13.5px}
     .trial-banner.show{display:flex}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+    .tab{background:transparent;border:1px solid transparent;color:var(--muted);padding:8px 14px;border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer}
+    .tab:hover{color:#fff;background:rgba(255,255,255,.04)}
+    .tab.active{background:#1e293b;border-color:#334155;color:#fff}
+    .pane{display:none}
+    .pane.active{display:block}
     .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
     .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
     .kpi .label{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
     .kpi .val{font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+    .kpi .sub{font-size:12px;color:var(--muted);margin-top:4px}
     .card{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:16px;margin-bottom:18px;overflow-x:auto}
     button,.btn{min-height:40px;padding:8px 14px;border-radius:10px;border:none;background:var(--blue);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;transition:.15s ease}
     button:hover,.btn:hover{filter:brightness(1.08)}
@@ -44,6 +51,8 @@
     .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#1e3a8a;color:#bfdbfe}
     .call{color:#34d399;text-decoration:none;font-weight:600;font-size:12.5px}
     .msg{color:#4ade80;font-size:13px;margin-left:10px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .quick-list{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.7}
     /* Paywall Modal */
     .overlay{display:none;position:fixed;inset:0;background:rgba(3,7,18,.88);backdrop-filter:blur(8px);z-index:999;padding:18px;overflow-y:auto;align-items:center;justify-content:center}
     .overlay.open{display:flex}
@@ -59,8 +68,8 @@
     .gcash-num{font-size:22px;font-weight:900;letter-spacing:.04em;color:#fff;margin:4px 0}
     .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
     .pay-status{margin-top:10px;font-size:13px;color:#4ade80;font-weight:600}
-    @media (max-width:780px){.kpis,.plans,.pay-grid{grid-template-columns:1fr 1fr}}
-    @media (max-width:520px){.kpis,.plans,.pay-grid{grid-template-columns:1fr}body{padding:12px}.card,.modal{padding:15px}}
+    @media (max-width:780px){.kpis,.plans,.pay-grid,.grid2{grid-template-columns:1fr 1fr}}
+    @media (max-width:520px){.kpis,.plans,.pay-grid,.grid2{grid-template-columns:1fr}body{padding:12px}.card,.modal{padding:15px}}
   </style>
 </head>
 <body>
@@ -85,55 +94,117 @@
       <button class="gcash sm" onclick="openPaywall(false)">Choose Plan</button>
     </div>
 
-    <div class="kpis">
-      <div class="kpi"><div class="label">Total Bookings</div><div class="val" id="kpiLeads">0</div></div>
-      <div class="kpi"><div class="label">Slots Reserved</div><div class="val" id="kpiReserved">0</div></div>
-      <div class="kpi"><div class="label">Est. Revenue</div><div class="val" id="kpiRev">₱0</div></div>
-      <div class="kpi"><div class="label">AI Replies Used</div><div class="val" id="kpiAi">0/0</div></div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview', this)">Overview</button>
+      <button class="tab" onclick="switchTab('bookings', this)">Bookings</button>
+      <button class="tab" onclick="switchTab('pricing', this)">Pricing Table</button>
+      <button class="tab" onclick="switchTab('share', this)">Link &amp; Widget</button>
+      <button class="tab" onclick="switchTab('billing', this)">Billing</button>
     </div>
 
-    <div class="card">
-      <h2>Customer Bookings &amp; Leads</h2>
-      <div class="toolbar">
-        <input id="leadSearch" type="search" placeholder="Search name, phone, car, service..." oninput="renderLeads()" style="min-width:230px;flex:1" />
-        <select id="stageFilter" onchange="renderLeads()">
-          <option value="">All Stages</option>
-          <option value="New Inquiry">New Inquiry</option>
-          <option value="Quoted">Quoted</option>
-          <option value="Slot Reserved">Slot Reserved</option>
-          <option value="Completed">Completed</option>
-        </select>
-        <button class="sec sm" onclick="exportLeadsCsv()">Export CSV</button>
+    <!-- OVERVIEW TAB -->
+    <div id="pane-overview" class="pane active">
+      <div class="kpis">
+        <div class="kpi"><div class="label">Total Bookings</div><div class="val" id="kpiLeads">0</div><div class="sub">Active customer leads</div></div>
+        <div class="kpi"><div class="label">Slots Reserved</div><div class="val" id="kpiReserved">0</div><div class="sub">Reserved + Completed</div></div>
+        <div class="kpi"><div class="label">Est. Revenue</div><div class="val" id="kpiRev">₱0</div><div class="sub">From quoted bookings</div></div>
+        <div class="kpi"><div class="label">AI Replies Used</div><div class="val" id="kpiAi">0/0</div><div class="sub">Monthly quota</div></div>
       </div>
-      <div id="leadsWrap">Loading bookings...</div>
-    </div>
-
-    <div class="card">
-      <h2>Shareable Client Link &amp; Website Widget</h2>
-      <div style="font-size:13px;color:var(--muted)">Post this link on Facebook, Instagram, or Messenger so clients can chat and book a slot:</div>
-      <pre id="shareLink"></pre>
-      <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('shareLink', this)">Copy Link</button></div>
-      <div style="font-size:13px;color:var(--muted);margin-top:16px">Or paste this snippet before <code>&lt;/body&gt;</code> on your website:</div>
-      <pre id="embedCode"></pre>
-      <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('embedCode', this)">Copy Embed Code</button></div>
-    </div>
-
-    <div class="card">
-      <h2>Custom PHP Pricing Table</h2>
-      <div class="toolbar">
-        <input id="newServiceName" type="text" placeholder="New service (e.g. Ceramic Coating)" style="min-width:220px;flex:1" />
-        <input id="newSedanPrice" class="price" type="number" inputmode="numeric" placeholder="Sedan ₱" />
-        <input id="newSuvPrice" class="price" type="number" inputmode="numeric" placeholder="SUV ₱" />
-        <input id="newVanPrice" class="price" type="number" inputmode="numeric" placeholder="Van ₱" />
-        <button class="sec sm" onclick="addService()">Add Service</button>
+      <div class="grid2">
+        <div class="card">
+          <h2>Sales Playbook (Live on Your Chat)</h2>
+          <ul class="quick-list">
+            <li>Asks for vehicle size (Sedan / SUV-Pickup / Van) and service.</li>
+            <li>Quotes your exact PHP price table without inventing discounts.</li>
+            <li>Suggests one relevant add-on upgrade to lift your ticket size.</li>
+            <li>Offers two concrete time slots to lock the customer's booking.</li>
+          </ul>
+          <div class="row-actions" style="margin-top:14px">
+            <a class="btn sm" id="testChatBtn" href="#" target="_blank">Test Your AI Receptionist</a>
+            <button class="sec sm" onclick="switchTab('pricing')">Update Prices</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Recent Activity</h2>
+          <div id="recentWrap" style="color:var(--muted);font-size:13.5px">Loading recent bookings...</div>
+        </div>
       </div>
-      <table>
-        <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th><th>Action</th></tr></thead>
-        <tbody id="priceBody"></tbody>
-      </table>
-      <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap">
-        <button onclick="savePricing()">Save Prices</button>
-        <span id="savedMsg" class="msg"></span>
+    </div>
+
+    <!-- BOOKINGS TAB -->
+    <div id="pane-bookings" class="pane">
+      <div class="card">
+        <h2>Customer Bookings &amp; Leads</h2>
+        <div class="toolbar">
+          <input id="leadSearch" type="search" placeholder="Search name, phone, car, service..." oninput="renderLeads()" style="min-width:230px;flex:1" />
+          <select id="stageFilter" onchange="renderLeads()">
+            <option value="">All Stages</option>
+            <option value="New Inquiry">New Inquiry</option>
+            <option value="Quoted">Quoted</option>
+            <option value="Slot Reserved">Slot Reserved</option>
+            <option value="Completed">Completed</option>
+          </select>
+          <button class="sec sm" onclick="exportLeadsCsv()">Export CSV</button>
+        </div>
+        <div id="leadsWrap">Loading bookings...</div>
+      </div>
+    </div>
+
+    <!-- PRICING TAB -->
+    <div id="pane-pricing" class="pane">
+      <div class="card">
+        <h2>Custom PHP Pricing Table</h2>
+        <div class="toolbar">
+          <input id="newServiceName" type="text" placeholder="New service (e.g. Ceramic Coating)" style="min-width:220px;flex:1" />
+          <input id="newSedanPrice" class="price" type="number" inputmode="numeric" placeholder="Sedan ₱" />
+          <input id="newSuvPrice" class="price" type="number" inputmode="numeric" placeholder="SUV ₱" />
+          <input id="newVanPrice" class="price" type="number" inputmode="numeric" placeholder="Van ₱" />
+          <button class="sec sm" onclick="addService()">Add Service</button>
+        </div>
+        <table>
+          <thead><tr><th>Service</th><th>Sedan (₱)</th><th>SUV/Pickup (₱)</th><th>Van (₱)</th><th>Action</th></tr></thead>
+          <tbody id="priceBody"></tbody>
+        </table>
+        <div style="margin-top:14px;display:flex;align-items:center;flex-wrap:wrap">
+          <button onclick="savePricing()">Save Prices</button>
+          <span id="savedMsg" class="msg"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHARE TAB -->
+    <div id="pane-share" class="pane">
+      <div class="card">
+        <h2>Shareable Client Link &amp; Website Widget</h2>
+        <div style="font-size:13px;color:var(--muted)">Post this link on Facebook, Instagram, or Messenger so clients can chat and book a slot:</div>
+        <pre id="shareLink"></pre>
+        <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('shareLink', this)">Copy Link</button></div>
+        <div style="font-size:13px;color:var(--muted);margin-top:16px">Or paste this snippet before <code>&lt;/body&gt;</code> on your website:</div>
+        <pre id="embedCode"></pre>
+        <div class="row-actions" style="margin-top:8px"><button class="sm" onclick="copyText('embedCode', this)">Copy Embed Code</button></div>
+      </div>
+    </div>
+
+    <!-- BILLING TAB -->
+    <div id="pane-billing" class="pane">
+      <div class="card">
+        <h2>Subscription &amp; GCash Billing</h2>
+        <div id="billingSummary" style="font-size:14px;color:var(--muted);margin-bottom:14px"></div>
+        <div id="billingPlans" class="plans"></div>
+        <div class="gcash-box">
+          <div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#7dd3fc;font-weight:700">Pay via GCash (Send Money)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px">
+            <div>
+              <div class="gcash-num" id="billingGcashNum">09945952943</div>
+              <div style="font-size:13.5px;color:#dbeafe">Account Name: <b id="billingGcashName">Emiliano Jr Padilla</b></div>
+            </div>
+            <button class="gcash sm" onclick="copyText('billingGcashNum', this)">Copy GCash #</button>
+          </div>
+          <div style="margin-top:10px">
+            <button class="gcash sm" onclick="openPaywall(false)">Submit GCash Payment Reference</button>
+          </div>
+        </div>
+        <div id="billingLastReq" style="font-size:13px;color:#4ade80;font-weight:600"></div>
       </div>
     </div>
   </div>
@@ -186,6 +257,17 @@
     let selectedPlan = 'growth';
     let isLocked = false;
 
+    function switchTab(name, btn) {
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+      document.getElementById(`pane-${name}`).classList.add('active');
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      else {
+        const match = Array.from(document.querySelectorAll('.tab')).find(t => t.getAttribute('onclick')?.includes(`'${name}'`));
+        if (match) match.classList.add('active');
+      }
+    }
+
     async function copyText(id, btn) {
       const txt = document.getElementById(id).textContent.trim();
       await navigator.clipboard.writeText(txt);
@@ -210,14 +292,16 @@
     }
 
     function renderPlans() {
-      const grid = document.getElementById('planGrid');
-      grid.innerHTML = plans.map(p => `
+      const html = plans.map(p => `
         <div class="plan ${p.code === selectedPlan ? 'sel' : ''}" onclick="selectPlan('${esc(p.code)}')">
           <div class="pname">${esc(p.name)}</div>
           <div class="pprice">₱${Number(p.price_php).toLocaleString('en-PH')}<span style="font-size:13px;color:var(--muted);font-weight:500">/mo</span></div>
           <div class="pdesc">${esc(p.monthly_ai_quota)} AI replies/mo • ${esc(p.desc || '')}</div>
         </div>
       `).join('');
+      document.getElementById('planGrid').innerHTML = html;
+      const bp = document.getElementById('billingPlans');
+      if (bp) bp.innerHTML = html;
       const active = plans.find(p => p.code === selectedPlan) || plans[0];
       if (active) {
         document.getElementById('selectedAmount').textContent = `₱${Number(active.price_php).toLocaleString('en-PH')}`;
@@ -248,7 +332,9 @@
       const d = await r.json();
       if (r.ok) {
         statusEl.style.color = '#4ade80';
-        statusEl.textContent = `Submitted! Ref #${gcash_ref} received for ${d.request.plan_name}. Your account will be activated shortly after verification.`;
+        const msg = `Submitted! Ref #${gcash_ref} received for ${d.request.plan_name}. Your account will be activated shortly after verification.`;
+        statusEl.textContent = msg;
+        document.getElementById('billingLastReq').textContent = msg;
         document.getElementById('gcashRef').value = '';
       } else {
         statusEl.style.color = '#fca5a5';
@@ -273,28 +359,41 @@
       const leadsWrap = document.getElementById('leadsWrap');
       if (!leads.length) {
         leadsWrap.innerHTML = '<div style="color:var(--muted);font-size:14px">No matching bookings.</div>';
-        return;
+      } else {
+        leadsWrap.innerHTML = `<table>
+          <thead><tr><th>Customer</th><th>Vehicle / Service</th><th>Quote</th><th>Slot</th><th>Stage</th></tr></thead>
+          <tbody>
+            ${leads.map(l => `
+              <tr>
+                <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
+                <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:var(--muted)">${esc(l.service_type)}</small></td>
+                <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
+                <td>${esc(l.preferred_slot)}</td>
+                <td>
+                  <div class="lead-actions">
+                    <select onchange="updateStage('${esc(l.id)}', this.value)">
+                      ${STAGES.map(s => `<option value="${esc(s)}" ${s===l.stage?'selected':''}>${esc(s)}</option>`).join('')}
+                    </select>
+                    <button class="danger sm" onclick="deleteLead('${esc(l.id)}', this)">Delete</button>
+                  </div>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
       }
-      leadsWrap.innerHTML = `<table>
-        <thead><tr><th>Customer</th><th>Vehicle / Service</th><th>Quote</th><th>Slot</th><th>Stage</th></tr></thead>
-        <tbody>
-          ${leads.map(l => `
-            <tr>
-              <td><b>${esc(l.customer_name)}</b><br><a class="call" href="tel:${esc(l.phone)}">${esc(l.phone)}</a></td>
-              <td>${esc(l.car_model)} <span class="badge">${esc(l.car_size)}</span><br><small style="color:var(--muted)">${esc(l.service_type)}</small></td>
-              <td><b>₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</b></td>
-              <td>${esc(l.preferred_slot)}</td>
-              <td>
-                <div class="lead-actions">
-                  <select onchange="updateStage('${esc(l.id)}', this.value)">
-                    ${STAGES.map(s => `<option value="${esc(s)}" ${s===l.stage?'selected':''}>${esc(s)}</option>`).join('')}
-                  </select>
-                  <button class="danger sm" onclick="deleteLead('${esc(l.id)}', this)">Delete</button>
-                </div>
-              </td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`;
+
+      const recentWrap = document.getElementById('recentWrap');
+      const top5 = allLeads.slice(0, 5);
+      if (!top5.length) {
+        recentWrap.textContent = 'No bookings yet. Share your link to start getting leads!';
+      } else {
+        recentWrap.innerHTML = top5.map(l => `
+          <div style="padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px">
+            <div><b style="color:#fff">${esc(l.customer_name)}</b> — ${esc(l.service_type)} (${esc(l.car_size)})</div>
+            <div style="color:#4ade80;font-weight:700">₱${Number(l.quoted_price_php || 0).toLocaleString('en-PH')}</div>
+          </div>
+        `).join('');
+      }
     }
 
     function exportLeadsCsv() {
@@ -353,9 +452,13 @@
       document.getElementById('meta').textContent =
         `Plan: ${d.tenant.plan_code.toUpperCase()} • Status: ${d.tenant.status.toUpperCase()}`;
 
+      document.getElementById('billingSummary').innerHTML =
+        `Current plan: <b style="color:#fff">${esc(d.tenant.plan_code.toUpperCase())}</b> • Status: <b style="color:#fff">${esc(d.tenant.status.toUpperCase())}</b> • AI Quota: <b style="color:#fff">${esc(d.tenant.ai_used_month)}/${esc(d.tenant.monthly_ai_quota)}</b>`;
+
       const url = `${location.origin}/c/${d.tenant.slug}`;
       document.getElementById('shareLink').textContent = url;
       document.getElementById('openChatBtn').href = url;
+      document.getElementById('testChatBtn').href = url;
       document.getElementById('embedCode').textContent =
         `<script src="${location.origin}/widget.js" data-shop="${d.tenant.slug}" defer></` + `script>`;
 
@@ -373,9 +476,12 @@
       renderPricing();
 
       plans = d.plans || [];
+      renderPlans();
       if (d.gcash) {
         document.getElementById('gcashNumber').textContent = d.gcash.number;
         document.getElementById('gcashName').textContent = d.gcash.name;
+        document.getElementById('billingGcashNum').textContent = d.gcash.number;
+        document.getElementById('billingGcashName').textContent = d.gcash.name;
       }
 
       if (d.tenant.plan_code === 'trial' && !d.tenant.trial_expired && d.tenant.status === 'active') {
@@ -386,8 +492,9 @@
 
       if (d.lastPaymentRequest?.metadata?.gcash_ref) {
         const m = d.lastPaymentRequest.metadata;
-        document.getElementById('payStatus').textContent =
-          `Last payment submitted: ${m.plan_name} (Ref #${m.gcash_ref}) — pending verification.`;
+        const txt = `Last payment submitted: ${m.plan_name} (Ref #${m.gcash_ref}) — pending verification.`;
+        document.getElementById('payStatus').textContent = txt;
+        document.getElementById('billingLastReq').textContent = txt;
       }
 
       if (d.tenant.status === 'suspended' || d.tenant.trial_expired) {
