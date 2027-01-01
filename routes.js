@@ -643,5 +643,18 @@ router.post('/api/webhooks/hitpay', async (req, res) => {
     res.status(500).json({ error: 'Webhook processing failed.' });
   }
 });
-
+router.delete('/api/admin/tenants/:id', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only.' });
+    const { rows } = await pool.query(
+      'DELETE FROM tenants WHERE id = $1 RETURNING id, name, slug',
+      [req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found.' });
+    res.json({ deleted: true, tenant: rows[0] });
+  } catch (err) {
+    console.error('Delete tenant error:', err.message);
+    res.status(500).json({ error: 'Failed to delete shop.' });
+  }
+});
 export default router;
