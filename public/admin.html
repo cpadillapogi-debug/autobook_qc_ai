@@ -9,24 +9,42 @@
   <style>
     *{box-sizing:border-box}
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#f8fafc;margin:0;padding:16px}
-    .wrap{max-width:1120px;margin:0 auto}
+    .wrap{max-width:1160px;margin:0 auto}
     .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
     h1{margin:0;font-size:22px} h2{margin:0 0 12px;font-size:17px}
     button{min-height:38px;padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer}
     button.sec{background:#1f2937;border:1px solid #374151}
+    button.approve{background:#10b981;color:#052e16}
+    button.sm{min-height:32px;padding:5px 10px;font-size:12.5px}
     .card{background:#111827;border:1px solid #1f2937;padding:18px;border-radius:14px;margin-bottom:18px;overflow-x:auto}
-    table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+    table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
     th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #1f2937}
     input,select{padding:7px 8px;border-radius:7px;border:1px solid #374151;background:#0b1120;color:#fff;font-size:14px}
     code{font-size:12px;color:#94a3b8}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(16,185,129,.16);color:#6ee7b7}
+    .status-msg{font-size:13px;color:#4ade80;font-weight:600}
     @media (max-width:640px){body{padding:12px}.card{padding:14px}}
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
-      <h1>Super Admin Control Panel</h1>
-      <button class="sec" onclick="logout()">Sign Out</button>
+      <div>
+        <h1>Super Admin Control Panel</h1>
+        <div id="adminStatus" class="status-msg"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="sec" onclick="load()">Refresh</button>
+        <button class="sec" onclick="logout()">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Pending GCash Subscription Requests</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Shop</th><th>Plan</th><th>Amount</th><th>GCash Ref</th><th>Sender</th><th>Action</th></tr></thead>
+        <tbody id="requestsBody"></tbody>
+      </table>
     </div>
 
     <div class="card">
@@ -57,10 +75,50 @@
   <script>
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+    function parseMeta(raw) {
+      if (!raw) return {};
+      if (typeof raw === 'object') return raw;
+      try { return JSON.parse(raw); } catch { return {}; }
+    }
+
     async function load() {
       const r = await fetch('/api/admin/overview');
       if (r.status === 401 || r.status === 403) { location.href = '/login'; return; }
       const d = await r.json();
+
+      const tenantMap = new Map((d.tenants || []).map(t => [t.id, t]));
+      const audits = d.audits || [];
+
+      const approvedByTenant = new Set(
+        audits
+          .filter(a => a.action === 'admin.subscription.approved' && a.tenant_id)
+          .map(a => `${a.tenant_id}:${parseMeta(a.metadata).gcash_ref || ''}`)
+      );
+
+      const requests = audits
+        .filter(a => a.action === 'owner.subscription.request')
+        .map(a => ({ ...a, meta: parseMeta(a.metadata) }));
+
+      document.getElementById('requestsBody').innerHTML = requests.length ? requests.map(req => {
+        const t = tenantMap.get(req.tenant_id);
+        const ref = req.meta.gcash_ref || '';
+        const planCode = req.meta.plan_code || 'growth';
+        const alreadyApproved = approvedByTenant.has(`${req.tenant_id}:${ref}`) && t?.status === 'active' && t?.plan_code === planCode;
+        return `
+          <tr>
+            <td>${esc(new Date(req.created_at).toLocaleString())}</td>
+            <td><b>${esc(t?.name || req.tenant_id || 'Unknown')}</b><br><small style="color:#94a3b8">${esc(t?.billing_email || '')}</small></td>
+            <td><b>${esc(req.meta.plan_name || planCode)}</b></td>
+            <td>₱${Number(req.meta.amount_php || 0).toLocaleString('en-PH')}</td>
+            <td><code>${esc(ref)}</code></td>
+            <td>${esc(req.meta.sender_name || '')}</td>
+            <td>
+              ${alreadyApproved
+                ? '<span class="pill">Approved</span>'
+                : `<button class="approve sm" onclick="approveReq('${esc(req.tenant_id)}','${esc(planCode)}','${esc(ref)}',this)">Approve &amp; Activate</button>`}
+            </td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="7" style="color:#94a3b8">No GCash payment requests yet.</td></tr>';
 
       document.getElementById('plansBody').innerHTML = (d.plans || []).map(p => `
         <tr>
@@ -91,9 +149,29 @@
           <td><button onclick="saveTenant('${esc(t.id)}')">Update</button></td>
         </tr>`).join('');
 
-      document.getElementById('auditsBody').innerHTML = (d.audits || []).map(a => `
+      document.getElementById('auditsBody').innerHTML = audits.map(a => `
         <tr><td>${esc(new Date(a.created_at).toLocaleString())}</td><td><b>${esc(a.action)}</b></td><td><code>${esc(JSON.stringify(a.metadata))}</code></td></tr>
       `).join('') || '<tr><td colspan="3" style="color:#94a3b8">No audit events yet.</td></tr>';
+    }
+
+    async function approveReq(tenant_id, plan_code, gcash_ref, btn) {
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Activating...';
+      const r = await fetch('/api/admin/subscription/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id, plan_code, gcash_ref })
+      });
+      const d = await r.json();
+      if (r.ok) {
+        document.getElementById('adminStatus').textContent = `Activated ${d.tenant.name} on ${d.tenant.plan_code.toUpperCase()}.`;
+        await load();
+      } else {
+        btn.disabled = false;
+        btn.textContent = old;
+        alert(d.error || 'Failed to approve subscription.');
+      }
     }
 
     async function savePlan(code) {
