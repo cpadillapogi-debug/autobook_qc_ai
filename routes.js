@@ -1,3 +1,452 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import { pool, getTenantPricing, DEFAULT_PRICING } from './db.js';
+import {
+  signSessionCookie,
+  clearSessionCookie,
+  requireAuth,
+  requirePlatformAdmin,
+} from './auth.js';
+
+const router = express.Router();
+
+const ALLOWED_STATUSES = new Set(['active', 'grace', 'suspended']);
+const ALLOWED_SIZES = new Set(['Sedan', 'SUV/Pickup', 'Van']);
+const ALLOWED_STAGES = new Set(['New Inquiry', 'Quoted', 'Slot Reserved', 'Completed']);
+
+const TRIAL_DAYS = 14;
+const GCASH_INFO = {
+  number: '09945952943',
+  name: 'Emiliano Jr Padilla',
+};
+const DEFAULT_PLANS = [
+  { code: 'starter', name: 'Starter', price_php: 499, monthly_ai_quota: 150, desc: 'For solo detailing shops' },
+  { code: 'growth', name: 'Growth', price_php: 999, monthly_ai_quota: 600, desc: 'Most popular for QC shops' },
+  { code: 'pro', name: 'Pro', price_php: 1999, monthly_ai_quota: 2000, desc: 'High-volume multi-bay shops' },
+];
+
+function computeTrialMeta(tenant) {
+  const createdMs = tenant.created_at ? new Date(tenant.created_at).getTime() : Date.now();
+  const trialEndsMs = createdMs + TRIAL_DAYS * 24 * 60 * 60 * 1000;
+  const remainingMs = trialEndsMs - Date.now();
+  const isTrial = tenant.plan_code === 'trial';
+  const daysLeft = isTrial ? Math.max(0, Math.ceil(remainingMs / (24 * 60 * 60 * 1000))) : null;
+  const trialExpired = isTrial && remainingMs <= 0;
+  return {
+    trial_days: TRIAL_DAYS,
+    trial_ends_at: isTrial ? new Date(trialEndsMs).toISOString() : null,
+    trial_days_left: daysLeft,
+    trial_expired: trialExpired,
+  };
+}
+
+// Verify user still belongs to the tenant in Postgres
+async function verifyMembership(userId, tenantId) {
+  const { rows } = await pool.query(
+    'SELECT role FROM memberships WHERE user_id = $1 AND tenant_id = $2 LIMIT 1',
+    [userId, tenantId]
+  );
+  return rows[0] || null;
+}
+
+// ---------- AUTH ----------
+router.post('/api/auth/signup', async (req, res) => {
+  try {
+    const { email, password, shop_name } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanShop = String(shop_name || '').trim().slice(0, 80);
+    if (!cleanEmail || !password || String(password).length < 8 || !cleanShop) {
+      return res.status(400).json({ error: 'Valid email, shop name, and password (8+ chars) are required.' });
+    }
+    const slug =
+      cleanShop.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) +
+      '-' + Math.floor(100 + Math.random() * 900);
+
+    const hash = await bcrypt.hash(String(password), 12);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: uRows } = await client.query(
+        `INSERT INTO users (email, password_hash, is_platform_admin)
+         VALUES ($1, $2, false) RETURNING id, email, is_platform_admin`,
+        [cleanEmail, hash]
+      );
+      const user = uRows[0];
+
+      const { rows: tRows } = await client.query(
+        `INSERT INTO tenants (slug, name, plan_code, status, monthly_ai_quota, billing_email)
+         VALUES ($1, $2, 'trial', 'active', 100, $3) RETURNING id, slug, name, plan_code, status`,
+        [slug, cleanShop, cleanEmail]
+      );
+      const tenant = tRows[0];
+
+      await client.query(
+        `INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, 'owner')`,
+        [tenant.id, user.id]
+      );
+      await client.query('COMMIT');
+
+      signSessionCookie(res, {
+        userId: user.id,
+        email: user.email,
+        tenantId: tenant.id,
+        role: 'owner',
+        is_platform_admin: false,
+      });
+      res.json({ ok: true, user, tenant, redirect: '/dashboard' });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      if (e.code === '23505') return res.status(409).json({ error: 'Email already registered.' });
+      throw e;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error('Signup error:', err.message);
+    res.status(500).json({ error: 'Could not create account.' });
+  }
+});
+
+router.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !password) return res.status(400).json({ error: 'Email and password required.' });
+
+    const { rows } = await pool.query(
+      'SELECT id, email, password_hash, is_platform_admin FROM users WHERE email = $1',
+      [cleanEmail]
+    );
+    const user = rows[0];
+    if (!user || !user.password_hash) return res.status(401).json({ error: 'Invalid credentials.' });
+
+    const valid = await bcrypt.compare(String(password), user.password_hash);
+    if (!valid) return res.status(401).json({ error: 'Invalid credentials.' });
+
+    const { rows: mRows } = await pool.query(
+      'SELECT tenant_id, role FROM memberships WHERE user_id = $1 LIMIT 1',
+      [user.id]
+    );
+    const membership = mRows[0] || {};
+
+    signSessionCookie(res, {
+      userId: user.id,
+      email: user.email,
+      tenantId: membership.tenant_id || null,
+      role: user.is_platform_admin ? 'super_admin' : (membership.role || 'owner'),
+      is_platform_admin: user.is_platform_admin,
+    });
+
+    res.json({
+      ok: true,
+      is_platform_admin: user.is_platform_admin,
+      redirect: user.is_platform_admin ? '/admin' : '/dashboard',
+    });
+  } catch (err) {
+    console.error('Login error:', err.message);
+    res.status(500).json({ error: 'Login failed.' });
+  }
+});
+
+router.post('/api/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+router.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
+// ---------- OWNER DASHBOARD ----------
+router.get('/api/owner/overview', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked to account.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const { rows: tRows } = await pool.query(
+      'SELECT id, slug, name, plan_code, status, monthly_ai_quota, ai_used_month, created_at FROM tenants WHERE id = $1',
+      [req.user.tenantId]
+    );
+    const tenant = tRows[0];
+    if (!tenant) return res.status(404).json({ error: 'Shop not found.' });
+
+    const trialMeta = computeTrialMeta(tenant);
+    if (trialMeta.trial_expired && tenant.status === 'active') {
+      await pool.query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [tenant.id]);
+      tenant.status = 'suspended';
+    }
+
+    const pricing = await getTenantPricing(req.user.tenantId);
+    const { rows: leads } = await pool.query(
+      `SELECT id, customer_name, phone, car_model, car_size, service_type, quoted_price_php, preferred_slot, stage, created_at
+       FROM leads WHERE tenant_id = $1 AND deleted_at IS NULL
+       ORDER BY created_at DESC LIMIT 100`,
+      [req.user.tenantId]
+    );
+    const { rows: pendingRows } = await pool.query(
+      `SELECT metadata, created_at FROM audit_logs
+       WHERE tenant_id = $1 AND action = 'owner.subscription.request'
+       ORDER BY created_at DESC LIMIT 1`,
+      [req.user.tenantId]
+    );
+
+    res.json({
+      tenant: { ...tenant, ...trialMeta },
+      pricing,
+      leads,
+      plans: DEFAULT_PLANS,
+      gcash: GCASH_INFO,
+      lastPaymentRequest: pendingRows[0] || null,
+    });
+  } catch (err) {
+    console.error('Owner overview error:', err.message);
+    res.status(500).json({ error: 'Failed to load dashboard.' });
+  }
+});
+
+router.post('/api/owner/subscription/request', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const planCode = String(req.body?.plan_code || '').trim().toLowerCase();
+    const gcashRef = String(req.body?.gcash_ref || '').trim().slice(0, 60);
+    const senderName = String(req.body?.sender_name || '').trim().slice(0, 80);
+    const plan = DEFAULT_PLANS.find((p) => p.code === planCode);
+    if (!plan) return res.status(400).json({ error: 'Please select a valid subscription plan.' });
+    if (gcashRef.length < 6) return res.status(400).json({ error: 'Please enter a valid GCash reference number.' });
+
+    const meta = {
+      plan_code: plan.code,
+      plan_name: plan.name,
+      amount_php: plan.price_php,
+      monthly_ai_quota: plan.monthly_ai_quota,
+      gcash_ref: gcashRef,
+      sender_name: senderName || req.user.email,
+      gcash_receiver: GCASH_INFO.number,
+      status: 'pending_verification',
+    };
+
+    await pool.query(
+      'INSERT INTO audit_logs (actor_user_id, tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5, $6)',
+      [req.user.userId, req.user.tenantId, 'owner.subscription.request', 'tenant', req.user.tenantId, JSON.stringify(meta)]
+    );
+
+    res.json({ ok: true, request: meta });
+  } catch (err) {
+    console.error('Subscription request error:', err.message);
+    res.status(500).json({ error: 'Failed to submit GCash payment.' });
+  }
+});
+
+router.put('/api/owner/pricing', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const { pricing } = req.body || {};
+    if (!pricing || typeof pricing !== 'object') return res.status(400).json({ error: 'Invalid pricing object.' });
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const [serviceName, sizes] of Object.entries(pricing)) {
+        if (!sizes || typeof sizes !== 'object') continue;
+        const cleanSvc = String(serviceName).trim().slice(0, 60);
+        for (const [carSize, pricePhp] of Object.entries(sizes)) {
+          if (!ALLOWED_SIZES.has(carSize)) continue;
+          const val = parseInt(pricePhp, 10);
+          if (Number.isNaN(val) || val < 0 || val > 500000) continue;
+          await client.query(
+            `INSERT INTO tenant_pricing (tenant_id, service_name, car_size, price_php, updated_at)
+             VALUES ($1, $2, $3, $4, now())
+             ON CONFLICT (tenant_id, service_name, car_size)
+             DO UPDATE SET price_php = EXCLUDED.price_php, updated_at = now()`,
+            [req.user.tenantId, cleanSvc, carSize, val]
+          );
+        }
+      }
+      await client.query('COMMIT');
+      res.json({ ok: true, pricing: await getTenantPricing(req.user.tenantId) });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error('Pricing update error:', err.message);
+    res.status(500).json({ error: 'Failed to save pricing.' });
+  }
+});
+
+router.put('/api/owner/leads/:id', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const { stage } = req.body || {};
+    if (!ALLOWED_STAGES.has(stage)) return res.status(400).json({ error: 'Invalid stage.' });
+
+    const { rows } = await pool.query(
+      `UPDATE leads
+       SET stage = $1, completed_at = CASE WHEN $1 = 'Completed' THEN now() ELSE completed_at END
+       WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+       RETURNING id, stage`,
+      [stage, req.params.id, req.user.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Booking not found.' });
+    res.json({ ok: true, lead: rows[0] });
+  } catch (err) {
+    console.error('Lead update error:', err.message);
+    res.status(500).json({ error: 'Failed to update booking.' });
+  }
+});
+
+router.delete('/api/owner/leads/:id', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.tenantId) return res.status(400).json({ error: 'No shop linked.' });
+    const member = await verifyMembership(req.user.userId, req.user.tenantId);
+    if (!member && !req.user.is_platform_admin) return res.status(403).json({ error: 'Access denied.' });
+
+    const { rows } = await pool.query(
+      `UPDATE leads
+       SET deleted_at = now()
+       WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+       RETURNING id`,
+      [req.params.id, req.user.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Booking not found.' });
+    res.json({ ok: true, id: rows[0].id });
+  } catch (err) {
+    console.error('Lead delete error:', err.message);
+    res.status(500).json({ error: 'Failed to delete booking.' });
+  }
+});
+
+// ---------- SUPER ADMIN ----------
+router.get('/api/admin/overview', requirePlatformAdmin, async (_req, res) => {
+  try {
+    const { rows: tenants } = await pool.query(
+      'SELECT id, slug, name, plan_code, status, monthly_ai_quota, ai_used_month, billing_email, created_at FROM tenants ORDER BY created_at DESC'
+    );
+    const { rows: plans } = await pool.query(
+      'SELECT code, name, price_php, monthly_ai_quota, features FROM plans ORDER BY price_php ASC'
+    );
+    const { rows: audits } = await pool.query(
+      'SELECT action, tenant_id, metadata, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 50'
+    );
+    res.json({ tenants, plans, audits, defaultPricing: DEFAULT_PRICING });
+  } catch (err) {
+    console.error('Admin overview error:', err.message);
+    res.status(500).json({ error: 'Failed to load admin overview.' });
+  }
+});
+
+router.put('/api/admin/plans/:code', requirePlatformAdmin, async (req, res) => {
+  try {
+    const { code } = req.params;
+    const { name, price_php, monthly_ai_quota } = req.body || {};
+    const { rows } = await pool.query(
+      `UPDATE plans SET name = COALESCE($2, name), price_php = COALESCE($3, price_php), monthly_ai_quota = COALESCE($4, monthly_ai_quota), updated_at = now()
+       WHERE code = $1 RETURNING *`,
+      [code, name ? String(name).slice(0, 60) : null, Number.isFinite(Number(price_php)) ? Number(price_php) : null, Number.isFinite(Number(monthly_ai_quota)) ? Number(monthly_ai_quota) : null]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Plan not found.' });
+    await pool.query(
+      'INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5)',
+      [req.user.userId, 'admin.plan.update', 'plan', code, JSON.stringify(rows[0])]
+    );
+    res.json({ ok: true, plan: rows[0] });
+  } catch (err) {
+    console.error('Plan update error:', err.message);
+    res.status(500).json({ error: 'Failed to update plan.' });
+  }
+});
+
+router.put('/api/admin/tenants/:id', requirePlatformAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { plan_code, status, monthly_ai_quota } = req.body || {};
+    if (status && !ALLOWED_STATUSES.has(status)) {
+      return res.status(400).json({ error: 'Invalid status.' });
+    }
+    const { rows } = await pool.query(
+      `UPDATE tenants
+       SET plan_code = COALESCE($2, plan_code),
+           status = COALESCE($3, status),
+           monthly_ai_quota = COALESCE($4, monthly_ai_quota)
+       WHERE id = $1 RETURNING *`,
+      [id, plan_code || null, status || null, Number.isFinite(Number(monthly_ai_quota)) ? Number(monthly_ai_quota) : null]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Tenant not found.' });
+    await pool.query(
+      'INSERT INTO audit_logs (actor_user_id, tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5, $6)',
+      [req.user.userId, id, 'admin.tenant.update', 'tenant', id, JSON.stringify({ plan_code, status, monthly_ai_quota })]
+    );
+    res.json({ ok: true, tenant: rows[0] });
+  } catch (err) {
+    console.error('Tenant update error:', err.message);
+    res.status(500).json({ error: 'Failed to update shop.' });
+  }
+});
+
+router.post('/api/admin/subscription/approve', requirePlatformAdmin, async (req, res) => {
+  try {
+    const { tenant_id, plan_code, gcash_ref } = req.body || {};
+    const plan = DEFAULT_PLANS.find((p) => p.code === String(plan_code || '').toLowerCase());
+    if (!tenant_id || !plan) {
+      return res.status(400).json({ error: 'Valid tenant_id and plan_code are required.' });
+    }
+    const { rows } = await pool.query(
+      `UPDATE tenants
+       SET plan_code = $2, status = 'active', monthly_ai_quota = $3
+       WHERE id = $1
+       RETURNING id, name, slug, plan_code, status, monthly_ai_quota`,
+      [tenant_id, plan.code, plan.monthly_ai_quota]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Tenant not found.' });
+
+    await pool.query(
+      'INSERT INTO audit_logs (actor_user_id, tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5, $6)',
+      [
+        req.user.userId,
+        tenant_id,
+        'admin.subscription.approved',
+        'tenant',
+        tenant_id,
+        JSON.stringify({ plan_code: plan.code, amount_php: plan.price_php, gcash_ref: gcash_ref || null }),
+      ]
+    );
+    res.json({ ok: true, tenant: rows[0] });
+  } catch (err) {
+    console.error('Approve subscription error:', err.message);
+    res.status(500).json({ error: 'Failed to approve subscription.' });
+  }
+});
+
+// ---------- PUBLIC SHOP CHAT & BOOKING (/c/:slug) ----------
+router.get('/api/c/:slug/info', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, slug, name, status FROM tenants WHERE slug = $1',
+      [req.params.slug]
+    );
+    if (!rows[0] || rows[0].status === 'suspended') {
+      return res.status(404).json({ error: 'Shop not available.' });
+    }
+    const pricing = await getTenantPricing(rows[0].id);
+    res.json({ shop: { slug: rows[0].slug, name: rows[0].name, status: rows[0].status }, pricing });
+  } catch (err) {
+    console.error('Shop info error:', err.message);
+    res.status(500).json({ error: 'Failed to load shop.' });
+  }
+});
+
 router.post('/api/c/:slug/chat', async (req, res) => {
   try {
     const message = String(req.body?.message || '').trim().slice(0, 600);
@@ -56,36 +505,50 @@ Customer message: ${message}`;
     res.status(500).json({ error: 'Could not generate reply.' });
   }
 });
-router.post('/api/admin/subscription/approve', requirePlatformAdmin, async (req, res) => {
-  try {
-    const { tenant_id, plan_code, gcash_ref } = req.body || {};
-    const plan = DEFAULT_PLANS.find((p) => p.code === String(plan_code || '').toLowerCase());
-    if (!tenant_id || !plan) {
-      return res.status(400).json({ error: 'Valid tenant_id and plan_code are required.' });
-    }
-    const { rows } = await pool.query(
-      `UPDATE tenants
-       SET plan_code = $2, status = 'active', monthly_ai_quota = $3
-       WHERE id = $1
-       RETURNING id, name, slug, plan_code, status, monthly_ai_quota`,
-      [tenant_id, plan.code, plan.monthly_ai_quota]
-    );
-    if (!rows[0]) return res.status(404).json({ error: 'Tenant not found.' });
 
-    await pool.query(
-      'INSERT INTO audit_logs (actor_user_id, tenant_id, action, target_type, target_id, metadata) VALUES ($1, $2, $3, $4, $5, $6)',
+router.post('/api/c/:slug/book', async (req, res) => {
+  try {
+    const { customer_name, phone, car_model, car_size, service_type, preferred_slot, npc_consent } = req.body || {};
+    if (!customer_name || !phone || !car_model || !preferred_slot || !npc_consent) {
+      return res.status(400).json({ error: 'Please complete all booking fields and privacy consent.' });
+    }
+    if (!ALLOWED_SIZES.has(car_size)) {
+      return res.status(400).json({ error: 'Invalid vehicle size.' });
+    }
+
+    const { rows: tRows } = await pool.query(
+      'SELECT id, name, status FROM tenants WHERE slug = $1',
+      [req.params.slug]
+    );
+    const tenant = tRows[0];
+    if (!tenant || tenant.status !== 'active') {
+      return res.status(404).json({ error: 'Shop not available.' });
+    }
+
+    const pricing = await getTenantPricing(tenant.id);
+    const svc = pricing[service_type] ? service_type : Object.keys(pricing)[0];
+    const quotedPrice = Number(pricing[svc]?.[car_size] ?? 0);
+
+    const { rows } = await pool.query(
+      `INSERT INTO leads (tenant_id, customer_name, phone, car_model, car_size, service_type, quoted_price_php, preferred_slot, stage, npc_consent)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'New Inquiry',true)
+       RETURNING id, quoted_price_php, service_type, preferred_slot`,
       [
-        req.user.userId,
-        tenant_id,
-        'admin.subscription.approved',
-        'tenant',
-        tenant_id,
-        JSON.stringify({ plan_code: plan.code, amount_php: plan.price_php, gcash_ref: gcash_ref || null }),
+        tenant.id,
+        String(customer_name).trim().slice(0, 80),
+        String(phone).trim().slice(0, 30),
+        String(car_model).trim().slice(0, 80),
+        car_size,
+        svc,
+        quotedPrice,
+        String(preferred_slot).trim().slice(0, 60),
       ]
     );
-    res.json({ ok: true, tenant: rows[0] });
+    res.json({ ok: true, booking: rows[0] });
   } catch (err) {
-    console.error('Approve subscription error:', err.message);
-    res.status(500).json({ error: 'Failed to approve subscription.' });
+    console.error('Booking error:', err.message);
+    res.status(500).json({ error: 'Could not save booking.' });
   }
 });
+
+export default router;
