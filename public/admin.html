@@ -3,51 +3,227 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoBook QC — Admin Panel</title>
+  <title>AutoBook QC — Super Admin</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    h1 { margin: 0 0 16px; font-size: 24px; }
-    .card { background: #1e293b; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1f2937;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    h2 { margin: 0; font-size: 17px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
     table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; font-size: 14px; }
-    button { border: none; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; }
-    .btn-approve { background: #16a34a; color: #fff; }
-    .btn-delete { background: #dc2626; color: #fff; margin-left: 6px; }
-    .muted { color: #94a3b8; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      vertical-align: middle;
+    }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .b-active { background: rgba(22,163,74,0.2); color: #4ade80; }
+    .b-grace, .b-trial { background: rgba(217,119,6,0.2); color: #fbbf24; }
+    .b-suspended { background: rgba(220,38,38,0.2); color: #f87171; }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); padding: 8px 12px; }
+    .btn-approve { background: var(--green); }
+    .btn-warn { background: var(--amber); }
+    .btn-delete { background: var(--red); }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pending-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .pending-row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .msg { font-size: 13px; margin-bottom: 12px; color: #4ade80; min-height: 18px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>AutoBook QC Admin</h1>
+    <header>
+      <div>
+        <h1>AutoBook QC — Super Admin</h1>
+        <div class="sub">Manage QC detailing shops, GCash approvals, plans, and status</div>
+      </div>
+      <div class="controls">
+        <button class="btn-primary" onclick="load()">Refresh</button>
+      </div>
+    </header>
+
+    <div id="statusMsg" class="msg"></div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Total Shops</div>
+        <div class="stat-val" id="statTotal">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Active</div>
+        <div class="stat-val" id="statActive">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Trial / Grace</div>
+        <div class="stat-val" id="statGrace">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Suspended</div>
+        <div class="stat-val" id="statSuspended">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Pending GCash</div>
+        <div class="stat-val" id="statPending">0</div>
+      </div>
+    </div>
 
     <div class="card">
-      <h2 style="margin:0 0 10px;font-size:18px;">Pending GCash Approvals</h2>
+      <div class="card-head">
+        <h2>Pending GCash Approvals</h2>
+      </div>
       <div id="pendingBox" class="muted">Loading...</div>
     </div>
 
     <div class="card">
-      <h2 style="margin:0 0 10px;font-size:18px;">Shops</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Slug</th>
-            <th>Plan</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="shopsBody">
-          <tr><td colspan="5" class="muted">Loading...</td></tr>
-        </tbody>
-      </table>
+      <div class="card-head">
+        <h2>Shops</h2>
+        <div class="controls">
+          <input id="searchInput" type="text" placeholder="Search name or slug..." oninput="renderShops()" />
+          <select id="statusFilter" onchange="renderShops()">
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="grace">Grace</option>
+            <option value="trial">Trial</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Shop Name</th>
+              <th>Slug</th>
+              <th>Plan</th>
+              <th>Status</th>
+              <th>AI Usage</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="shopsBody">
+            <tr><td colspan="6" class="muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
+    let allTenants = [];
+
     function esc(v) {
-      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      return String(v ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function flash(text, isErr = false) {
+      const el = document.getElementById('statusMsg');
+      el.style.color = isErr ? '#f87171' : '#4ade80';
+      el.textContent = text;
+      setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 4000);
+    }
+
+    function badgeClass(status) {
+      const s = String(status || '').toLowerCase();
+      if (s === 'active') return 'b-active';
+      if (s === 'suspended') return 'b-suspended';
+      return 'b-grace';
     }
 
     async function approveReq(requestId, tenantId, planCode) {
@@ -57,7 +233,32 @@
         body: JSON.stringify({ requestId, tenantId, planCode })
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) return alert(d.error || 'Approve failed.');
+      if (!r.ok) return flash(d.error || 'Approve failed.', true);
+      flash('GCash payment approved and shop activated.');
+      load();
+    }
+
+    async function setStatus(id, status, name) {
+      const r = await fetch(`/api/admin/tenants/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return flash(d.error || `Failed to set ${name} to ${status}.`, true);
+      flash(`Updated "${name}" to ${status}.`);
+      load();
+    }
+
+    async function setPlan(id, plan_code, name) {
+      const r = await fetch(`/api/admin/tenants/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_code })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return flash(d.error || `Failed to update plan for ${name}.`, true);
+      flash(`Updated "${name}" plan to ${plan_code}.`);
       load();
     }
 
@@ -65,45 +266,95 @@
       if (!confirm(`Permanently delete "${name}"? This cannot be undone.`)) return;
       const r = await fetch(`/api/admin/tenants/${id}`, { method: 'DELETE' });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) return alert(d.error || 'Failed to delete shop.');
+      if (!r.ok) return flash(d.error || 'Failed to delete shop.', true);
+      flash(`Deleted "${name}".`);
       load();
+    }
+
+    function renderShops() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filter = document.getElementById('statusFilter').value;
+      const body = document.getElementById('shopsBody');
+
+      const filtered = allTenants.filter(t => {
+        const matchQ = !q ||
+          String(t.name || '').toLowerCase().includes(q) ||
+          String(t.slug || '').toLowerCase().includes(q);
+        const matchS = filter === 'all' || String(t.status || '').toLowerCase() === filter;
+        return matchQ && matchS;
+      });
+
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">No matching shops found.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = filtered.map(t => {
+        const isSuspended = String(t.status || '').toLowerCase() === 'suspended';
+        const used = t.ai_used_month ?? 0;
+        const quota = t.monthly_ai_quota ?? '-';
+        const plan = String(t.plan_code || 'starter').toLowerCase();
+        return `
+          <tr>
+            <td><strong>${esc(t.name)}</strong></td>
+            <td class="muted">${esc(t.slug)}</td>
+            <td>
+              <select onchange="setPlan('${esc(t.id)}', this.value, '${esc(t.name)}')">
+                <option value="starter" ${plan === 'starter' ? 'selected' : ''}>Starter (₱499)</option>
+                <option value="growth" ${plan === 'growth' ? 'selected' : ''}>Growth (₱999)</option>
+                <option value="pro" ${plan === 'pro' ? 'selected' : ''}>Pro (₱1,999)</option>
+              </select>
+            </td>
+            <td><span class="badge ${badgeClass(t.status)}">${esc(t.status || 'unknown')}</span></td>
+            <td class="muted">${esc(used)} / ${esc(quota)}</td>
+            <td>
+              <div class="actions">
+                ${isSuspended
+                  ? `<button class="btn-approve" onclick="setStatus('${esc(t.id)}', 'active', '${esc(t.name)}')">Activate</button>`
+                  : `<button class="btn-warn" onclick="setStatus('${esc(t.id)}', 'suspended', '${esc(t.name)}')">Suspend</button>`
+                }
+                <button class="btn-delete" onclick="deleteShop('${esc(t.id)}', '${esc(t.name)}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     async function load() {
       const r = await fetch('/api/admin/overview');
       if (!r.ok) {
-        document.getElementById('shopsBody').innerHTML = '<tr><td colspan="5">Sign in as admin first.</td></tr>';
+        document.getElementById('shopsBody').innerHTML = '<tr><td colspan="6">Sign in as admin first.</td></tr>';
+        document.getElementById('pendingBox').textContent = 'Unauthorized.';
         return;
       }
       const data = await r.json();
 
       const pending = data.pendingRequests || data.pending || [];
+      allTenants = data.tenants || data.shops || [];
+
+      document.getElementById('statTotal').textContent = allTenants.length;
+      document.getElementById('statActive').textContent = allTenants.filter(t => String(t.status).toLowerCase() === 'active').length;
+      document.getElementById('statGrace').textContent = allTenants.filter(t => ['grace', 'trial'].includes(String(t.status).toLowerCase())).length;
+      document.getElementById('statSuspended').textContent = allTenants.filter(t => String(t.status).toLowerCase() === 'suspended').length;
+      document.getElementById('statPending').textContent = pending.length;
+
       document.getElementById('pendingBox').innerHTML = pending.length
         ? pending.map(p => `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #334155;">
-              <span><strong>${esc(p.tenant_name || p.tenant_id)}</strong> — Plan: ${esc(p.plan_code)} — Ref: ${esc(p.gcash_ref)}</span>
-              <button class="btn-approve" onclick="approveReq('${esc(p.id)}','${esc(p.tenant_id)}','${esc(p.plan_code)}')">Approve & Activate</button>
+            <div class="pending-row">
+              <span>
+                <strong>${esc(p.tenant_name || p.tenant_id)}</strong>
+                — Plan: <strong>${esc(p.plan_code)}</strong>
+                — Ref: <code>${esc(p.gcash_ref)}</code>
+              </span>
+              <button class="btn-approve" onclick="approveReq('${esc(p.id)}','${esc(p.tenant_id)}','${esc(p.plan_code)}')">
+                Approve &amp; Activate
+              </button>
             </div>
           `).join('')
         : 'No pending GCash requests.';
 
-      const tenants = data.tenants || data.shops || [];
-      const body = document.getElementById('shopsBody');
-      if (!tenants.length) {
-        body.innerHTML = '<tr><td colspan="5" class="muted">No shops found.</td></tr>';
-        return;
-      }
-      body.innerHTML = tenants.map(t => `
-        <tr>
-          <td>${esc(t.name)}</td>
-          <td>${esc(t.slug)}</td>
-          <td>${esc(t.plan_code || '-')}</td>
-          <td>${esc(t.status || '-')}</td>
-          <td>
-            <button class="btn-delete" onclick="deleteShop('${esc(t.id)}', '${esc(t.name)}')">Delete</button>
-          </td>
-        </tr>
-      `).join('');
+      renderShops();
     }
 
     load();
